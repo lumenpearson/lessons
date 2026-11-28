@@ -53,6 +53,16 @@ TASKS = (
     Task("android.count", "Android: report count", "Build", "server",
          ("python", "../server/scripts/check_test_counts.py", "android", "--root", "."),
          "android", False, "Compare completed JVM reports with the published count.", ("android", "Check Android test count")),
+    Task("android.selected", "Build selected APK snapshot", "Build", "operation", (), ".", True,
+         "Build only the selected REST/Connect variant and retain its own APK and metadata."),
+    Task("android.signing", "Read release signing status", "Build", "gradle", ("./gradlew", ":app:releaseSigningStatus"),
+         "android", True, "Read only safe presence/missing names; this is not certificate proof."),
+    Task("host.prepare", "Prepare Host", "Deploy", "operation", (), "server", True,
+         "Install CI's two locks and dev/host-check extras in the verified server environment.", ("host", "Install")),
+    Task("host.start", "Owned local Host", "Deploy", "host", (), "server", False,
+         "Run the selected backend in an inert private session; a persistent occupant, not a heavy job.", ("host", "Start the host")),
+    Task("host.check", "Host backend marker checks", "Deploy", "hostcheck", ("pytest", "-q", "-p", "no:xdist", "-m", "host"),
+         "server", True, "Run CI's host markers against the selected owned session only.", ("host", "Test against it")),
     Task("contract.lint", "Contract: lint", "Contract", "console", ("buf-lint",), ".", False,
          "Run Buf STANDARD lint at CI's verified version.", ("contract", "buf:lint")),
     Task("contract.generate", "Contract: generate (writes sources)", "Contract", "console", ("buf-generate",),
@@ -79,7 +89,7 @@ BATCHES = {
 
 def bind(key: str, values: dict) -> Task:
     from lessons_console.operations import parameters
-    if key not in BY_KEY or BY_KEY[key].tool != "operation":
+    if key not in BY_KEY or BY_KEY[key].tool not in {"operation", "host", "hostcheck"}:
         raise ValueError("Only a declared device/deploy operation accepts parameters")
     return replace(BY_KEY[key], parameters=parameters(key, values))
 
@@ -87,7 +97,7 @@ def bind(key: str, values: dict) -> Task:
 def disabled_reason(task: Task, root: Path) -> str | None:
     if task.tool == "server":
         return server_problem(root)
-    if task.tool == "gradle":
+    if task.tool == "gradle" or task.key == "android.selected":
         if not jdk21(root):
             return "No verified JDK 21. Set JAVA_HOME or android/.gradle/config.properties."
         if not (os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT")):
@@ -111,10 +121,16 @@ def resolve(task: Task, root: Path) -> tuple[list[str], Path, dict[str, str]]:
         if not java:
             raise ValueError("JDK 21 is required")
         env["JAVA_HOME"] = str(java)
+        if task.key == "android.signing":
+            env.update(LESSONS_TRANSPORT="connect", LESSONS_APP_STREAMING="false")
         env["PATH"] = str(java / "bin") + os.pathsep + env.get("PATH", "")
         wrapper = str(root / "android" / ("gradlew.bat" if os.name == "nt" else "gradlew"))
         # A persistent daemon would outlive the wrapper and retain our owned job lock.
         argv = [wrapper, *task.argv[1:], "--max-workers=1", "--no-parallel", "--console=plain", "--no-daemon"]
+    elif task.tool in {"host", "hostcheck"}:
+        from lessons_console.host import resolve as resolve_host
+        from lessons_console.operations import parameters
+        return resolve_host(root, dict(parameters(task.key, dict(task.parameters))), check=task.tool == "hostcheck")
     elif task.tool == "operation":
         from lessons_console.operations import parameters
         values = dict(parameters(task.key, dict(task.parameters)))

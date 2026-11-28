@@ -83,8 +83,15 @@ count check above; «Contract (Buf)» when
 the contract changed; and «Host», under pyvoy and hypercorn, whenever the server job runs: the
 host started on SQLite, and `pytest -m host` asking it over native gRPC — tests the ordinary
 run skips, and which need a Linux runner, the host's lock and a network; and last «CI», which
-passes only when every job before it succeeded or was skipped, the one check `main` requires
-(#424). Nothing else.
+passes only when every job before it succeeded or was skipped, the one check `master` requires
+(#424). «Console» is the path-filtered Linux/Windows matrix for the separate
+`tools/console/` project. Its locked Ruff and pytest gates cover the console and
+its reviewed external CI/build/host inputs; see `.claude/agents/build-ci.md`.
+
+From `tools/console/`, run `uv run --locked ruff check lessons_console tests`
+and `uv run --locked pytest -q`. Console fixtures do not run the Android/server
+product gates. A changed Android build script still requires the Android gates
+above; a changed server implementation still requires its own gates.
 
 ## Updating measured counts
 

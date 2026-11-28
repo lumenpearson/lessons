@@ -43,7 +43,100 @@ The original 6a local/first-CI notes below are historical, superseded by these
 delivery receipts. 5c #770 and standalone store #777 proceed independently;
 their written code does not establish runtime acceptance or permit v1 retirement.
 
-**26 November 2026 — Console 6a (#771) and programme continuation.**
+**29 November 2026 — Console 6c local gates passed; publication next.**
+The one admitted Android controller completed all eight serial steps, without a
+retry. Actual signing presence states, configuration-cache reuse and invalidation
+after moving a synthetic keystore file all passed. The complete REST/non-streaming
+`test assembleDebug assembleRelease` command passed in 15m12s: 341 tasks,
+271 executed and 70 from cache. Separate Detekt passed in 28s with five executed
+tasks; completed reports validate 2202 unique cases in five modules. All 1520
+frozen Android inputs still matched after execution. The existing console result
+remains 57 passed/locked Ruff green, with one independent review and bounded
+correction readback; no extra product-suite repeat was needed.
+
+Own process identities and completed-report hashes were retained. The coordinator
+independently qualified the outcome and actually released the SDK slot, with zero
+pending operations. The former commit block in the dated preparation notes below
+is superseded. Publication uses the coordinated `work/console-6c` working ref from
+dev `438ea369…`; Main's 5c/Room candidates stay detached and unchanged. Existing
+Dependabot #768 and its dependency ref remain with their owner; do not fold its
+different dependency pins into this accepted candidate.
+
+The actual ordinary debug/release APKs and AGP metadata were retained through the
+console snapshot function and independently re-read with matching identities and
+hashes. This was file processing only, with no SDK tool or device call. It proves
+artifact retention, not cryptographic production signing, installation or runtime
+transport acceptance. Live Host, device/Home-reopen, exact-head/dev/master CI,
+production and Project acceptance remain separate. Root holds #783 until 6a's
+missing runtime observation is accepted; do not move persistent dev/master yet.
+
+**28 November 2026 — Production runtime observation remains incomplete.**
+Master `3ffcc33c…` and dev `438ea369…` were freshly re-read unchanged; promotion
+#783 is still open and unmerged. The prior read-only v3 observation qualified
+the exact source and all four alias bindings, then passed all eight health/warmup
+GETs with the reviewed same-response-body decoder. Preserve their actual
+26 November timestamps; they do not prove continuously current health.
+
+The first runtime-count response was not recognized. Its second query was not
+executed. The coordinator independently qualified the sanitized partial and
+actually released that consumed pass on 28 November. A separate runtime-only v4
+pass freshly requalified the five source/alias metadata reads, repeated no GETs
+and made no write. Its first query likewise returned an unsupported formatted
+text response; no zero-error count is inferred, and no second query ran.
+That pass is also actually released with pending operations zero. Do not launch
+another live request to guess the format. Resume runtime only from a confirmed
+response contract or suitable structured counter; #783 remains separate until
+6a production is accepted. All failed projections and original requests remain.
+
+Console 6c's frozen Android request waits after the active Source 5c check and
+the local Room-store check. No 6c SDK execution or resource reservation has
+occurred. No Project UI action is authorized by this remote-only continuation.
+
+**27 November 2026 — Console 6c (#782), source reviewed; Android gates pending.**
+The [6c plan](docs/specs/2026-11-26-build-console-6c-plan.md) implements selected
+REST/Connect APKs with retained metadata/hashes, an owned local Host occupant and
+safe signing presence status. This detached candidate starts from accepted dev
+`438ea369c56e3bd0056155e5d19a48da09b84de9`; it holds no working branch or
+resource reservation. Native gRPC/streaming remains unavailable until accepted
+5c source is integrated. The server/API/proto implementations are unchanged.
+
+One independent review found #784 (Host startup overlapping environment/source
+mutation) and #785 (a generic selected-APK row missing required parameters).
+Both were corrected in one pass: three focused witnesses observed RED then
+GREEN; the complete locked console suite passed 57 cases in 24.45 seconds and
+Ruff passed. The same reviewer accepted the bounded correction readback.
+Host guards cover submission, queued work, preflight and launch; preparation or
+generation cannot overlap a starting/running Host. The parameterized APK row
+uses its dedicated selectors. Both defects remain open until delivery.
+
+Actual Android test/debug/release, separate Detekt, completed-report count and
+the signing-status configuration-cache/moved-file fixture remain **unrun**.
+No commit is permitted until the changed Android half's gates pass. The prepared
+one-shot request uses direct Java wrapper argv, offline/one-worker/no-daemon,
+private F-drive outputs and synthetic signing values; it waits behind Source's
+5c/core checks and requires fresh admission. No SDK, device, port, backend or
+production operation has established 6c runtime acceptance. Fake/headless results
+do not establish a live Host or installed product result.
+
+Predecessors: 6a #771 merged through #772/#780 to master
+`3ffcc33c7f6cde30f55639a3628b697c719a77e9`; exact working/dev/promotion/master
+CI passed. 6b #776 merged through #781 to dev `438ea369…`; its exact working/dev
+and promotion #783 CI passed, but #783 is not yet merged. Fresh 6a production
+verification found the owned legacy alias still on an older deployment. One
+admitted assignment and an independent post-read confirmed its correction;
+public health/warmup passed. The first protected helper returned HTTP 200 but
+the client did not recognize the API body, so that pass stopped without retries
+or runtime queries. Complete production and Project 6 acceptance remain open;
+do not promote #783 until the observation is resolved and actually released.
+
+Source #770 continues 5c foreground WatchClass. #409 and #777 continue the shared
+core and Room store; the owner's one-based part 8 means this documented part 7.
+Their real Gradle/KSP/integration results remain pending. Existing 5b APK 54 was
+not installed: its retained emulator attempt failed before boot completion.
+Preserve the accepted 5a/APK 50 evidence, all failed receipts and foreign WIP.
+Family rollout and v1 retirement still require their actual acceptance.
+
+**26 November 2026 — Console 6a (#771) and programme continuation (historical batch notes).**
 The [approved console design](docs/specs/2026-10-05-build-console-design.md),
 decision #308 and [6a implementation plan](docs/specs/2026-11-26-build-console-6a-plan.md)
 govern this batch, isolated from the retained Android acceptance checkout.

@@ -29,8 +29,27 @@ Deploy reads the HTTPS origin in `LESSONS_PRODUCTION_ORIGIN` on explicit refresh
 It shows production's reported condition separately from whether its schema
 matches this checkout's expected revision. An unavailable database, a missing
 schema or a refused request remains visible as such. This tab does not deploy,
-migrate, sign in to Vercel or follow redirects. Host controls and selected
-transport builds remain the next console stage.
+migrate, sign in to Vercel or follow redirects.
+
+Build also offers an explicit REST/Connect debug/release APK selection. The
+selected build forces streaming off and retains the APK, AGP metadata and hashes
+before releasing the build queue. Device can select that retained result. Native
+gRPC and streaming remain unavailable until the foreground 5c lifecycle is
+accepted in the console's source revision.
+
+Prepare Host installs CI's current host locks and extras in this checkout's
+verified server environment. Start launches one chosen backend from a private
+session directory against disposable SQLite on loopback port 8000, with no
+production environment inherited. A visible Host occupant persists until Stop or
+quit. Starting while Prepare or Generate is queued/running is refused; those
+mutations likewise cannot overlap a starting/running Host. Other heavy work needs
+an explicit Stop / Run alongside / Cancel choice. The backend marker row checks
+the selected owned listener; one backend result is not the two-backend CI matrix.
+
+The explicit signing-status action runs `:app:releaseSigningStatus` and caches
+its safe answer for the console session: configured, partly configured or not
+configured, plus missing setting names. It neither prints values/paths nor proves
+that an APK carries a valid production signature.
 
 ## From a clone to a working pair
 

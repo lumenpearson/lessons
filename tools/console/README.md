@@ -44,7 +44,7 @@ scrubbed too. Values shorter than eight characters cannot safely be matched with
 ordinary text; the run displays that limitation. Server dotenv files contribute
 names only to Environment, never values to either the table or transcript. The
 console never opens the machine's Gradle properties or signing files. Signing
-status remains unknown until the separate safe Gradle status task is available.
+status is requested explicitly from Build and cached for this console session.
 
 The default cache and conventional lock live under the user's local application
 data directory on Windows or cache directory elsewhere. `LESSONS_CONSOLE_CACHE`
@@ -57,8 +57,48 @@ The console lock serializes console jobs across worktrees. External terminals an
 agents must still follow their resource coordinator. An idle console lock is not
 permission to start work beside somebody else's build or device session.
 
-Host execution and transport selectors belong to 6c. The represented gates do not establish full CI, signed-device or production
+The represented gates do not establish full CI, signed-device or production
 acceptance. Tests never execute Gradle, Buf or adb.
+
+6c adds a separate selected-APK build for REST or Connect and debug or release.
+It assembles only that variant, explicitly overrides both app transport/streaming
+environment flags, and captures the APK, AGP metadata and hashes before releasing
+the heavy queue. Device's Refresh includes those retained snapshots with their
+transport/variant labels, alongside ordinary AGP outputs. Later builds do not
+retarget a selected snapshot. gRPC and app streaming remain unavailable until the
+accepted 5c lifecycle source is integrated; the existence of their build flags is
+not acceptance. The existing CI-equivalent Android gate task is unchanged.
+
+Deploy also has Prepare/Start/Stop Host and backend marker controls. Prepare Host
+is an explicit heavy install of CI's two locks and dev/host-check extras into the
+verified checkout-local server environment. It does not silently install a backend
+on Start. Each Host uses isolated Python from that environment, a private session
+directory without dotenv, loopback:8000 and a disposable SQLite file. Production
+DB/bot/proxy settings and deployment markers are not inherited. Readiness requires
+the actual loopback listener to belong to the current owned process job/group,
+then a bounded health response. An existing service is never adopted or stopped.
+The un-stamped local SQLite schema is not treated as a production schema failure.
+
+The Host is a visible persistent occupant rather than a heavy job holding the
+queue. Heavy overlap offers Stop Host then run, Run alongside, or Cancel. Prepare
+and source-generating tasks require stopping it first. Starting beside queued or
+running heavy work offers waiting, explicit overlap or cancellation. The console
+excludes Host startup from queued/running preparation or generation in both
+directions: preflight counts as an occupant, and admission is checked again before
+launch. Those mutations never offer Run alongside. Stop/quit
+drain the owned process tree, and unexpected exit updates the occupant. The marker
+row targets only that owned session and its disposable DB, with separate results
+for pyvoy and hypercorn; a single backend is not a matrix pass. Local isolated cwd,
+absolute test/config paths and private reports replace CI's background process and
+log-file shell mechanics. The CI inventory records those equivalents explicitly.
+
+Signing status runs only the safe `:app:releaseSigningStatus` task through the heavy
+queue. It reports presence and missing setting names, never credentials or paths.
+The action captures a safe immutable string from the already-resolved four signing
+settings; there is no additional signingSecret read. Its answer is cached for the
+console session and is not cryptographic APK evidence. Actual Android gates and a
+configuration-cache fixture with a moved keystore remain required before committing
+this Android-script change. Pure tests do not establish those results.
 
 Device and Deploy are implemented in 6b. Device's Refresh lists only online serials
 and recognized single-APK AGP outputs from this checkout. Select both before Check

@@ -23,6 +23,8 @@ class Run:
     lines: list[str] = field(default_factory=list)
     path: Path | None = None
     result: dict | None = None
+    process_id: int | None = None
+    owns_pid: Callable[[int], bool] | None = field(default=None, repr=False)
     cancel: asyncio.Event = field(default_factory=asyncio.Event)
     finished: asyncio.Event = field(default_factory=asyncio.Event)
     worker: asyncio.Task | None = field(default=None, repr=False)
@@ -39,8 +41,14 @@ class Runner:
         self.resolver = resolver
         self.runs: list[Run] = []
         self._heavy = asyncio.Lock()
+        self.guards: list[Callable[[Task], None]] = []
+
+    def ensure_admitted(self, task: Task) -> None:
+        for guard in self.guards:
+            guard(task)
 
     def submit(self, task: Task) -> Run:
+        self.ensure_admitted(task)
         run = Run(task)
         self.runs.append(run)
         run.worker = asyncio.create_task(self._execute(run))
@@ -80,6 +88,8 @@ class Runner:
                     await asyncio.sleep(0.1)
             if run.cancel.is_set():
                 return
+            # Admission may have changed while this job waited in the queue.
+            self.ensure_admitted(run.task)
             run.state = "running"
             if not run.task.volatile:
                 directory = self.root / "tools/console/.runs"
@@ -116,6 +126,8 @@ class Runner:
                         process.kill()
                         await asyncio.to_thread(process.wait)
                         raise
+                run.process_id = process.pid
+                run.owns_pid = windows.contains if windows else lambda pid: self._pid_in_group(pid, process.pid)
                 self.changed()
 
                 async def consume() -> None:
@@ -167,6 +179,9 @@ class Runner:
                     run.state = "failed"
                 else:
                     run.state = "passed"
+                if run.state == "passed" and run.task.key == "android.signing":
+                    from lessons_console.artifacts import signing_status
+                    run.result = signing_status(run.lines)
                 self.emit(run, "Result: " + run.state, stream)
         except asyncio.CancelledError:
             run.cancel.set()
@@ -217,11 +232,19 @@ class Runner:
             if run.task.volatile:
                 run.lines.clear()
                 run.result = None
+            run.owns_pid = None
             lock.release()
             if local_held:
                 self._heavy.release()
             run.finished.set()
             self.changed()
+
+    @staticmethod
+    def _pid_in_group(pid: int, group: int) -> bool:
+        try:
+            return os.getpgid(pid) == group
+        except ProcessLookupError:
+            return False
 
     @staticmethod
     def _group_exists(pid: int) -> bool:

@@ -9,6 +9,14 @@ lessons/
 └── docs/
 ```
 
+`tools/console/` is a separate Python 3.12/Textual development tool, with its own
+lock and environment. It coordinates owned build/client processes across
+checkouts and retains selected APK snapshots. Its local Host is an explicit
+session occupant using a verified checkout-local server installation, disposable
+SQLite and an isolated environment; it is not the production deployment. Host
+preparation and contract generation are exclusive with Host startup/lifetime.
+Device operations retain the installed product's signature/version safeguards.
+
 ## Why the bot is the backend
 
 The requirement was "admin panel in Telegram". Rather than build a web panel and

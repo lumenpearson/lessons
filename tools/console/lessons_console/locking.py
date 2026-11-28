@@ -120,3 +120,20 @@ class WindowsJob:
         if self.handle:
             self.kernel.CloseHandle(self.handle)
             self.handle = None
+
+    def contains(self, pid: int) -> bool:
+        if not self.handle:
+            return False
+        from ctypes import wintypes
+        kernel, ctypes = self.kernel, self.ctypes
+        kernel.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        kernel.OpenProcess.restype = wintypes.HANDLE
+        kernel.IsProcessInJob.argtypes = [wintypes.HANDLE, wintypes.HANDLE, ctypes.POINTER(wintypes.BOOL)]
+        process = kernel.OpenProcess(0x1000, False, pid)
+        if not process:
+            return False
+        try:
+            owned = wintypes.BOOL()
+            return bool(kernel.IsProcessInJob(process, self.handle, ctypes.byref(owned)) and owned.value)
+        finally:
+            kernel.CloseHandle(process)

@@ -158,6 +158,8 @@ From `tools/console/`, its independent gates are `uv run --locked ruff check les
 and `uv run --locked pytest -q`; fake processes and a headless pilot require no SDK.
 See [its README](tools/console/README.md) for preparation, cancellation and scope.
 
+- Serialize Host startup with queued/running preparation or generation, and guard the post-queue/prelaunch boundary too (`test_console_6c.py`, #784).
+
 CI (`.github/workflows/ci.yml`) is: ruff, mypy, pytest (`-n auto`), `./gradlew test`, both
 assembles, and `./gradlew detekt` after them; and, when `proto/`, `buf.*` or
 `server/app/contract/` changed, the «Contract» job: `buf lint`, `buf breaking` against the base,

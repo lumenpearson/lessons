@@ -91,6 +91,32 @@ val hasReleaseSigning: Boolean =
         keystoreKeyPassword != null &&
         File(keystorePath).exists()
 
+val releaseSigningMissingNames = buildList {
+    if (keystorePath == null || !File(keystorePath).exists()) add("LESSONS_KEYSTORE_FILE")
+    if (keystorePassword == null) add("LESSONS_KEYSTORE_PASSWORD")
+    if (keystoreKeyAlias == null) add("LESSONS_KEY_ALIAS")
+    if (keystoreKeyPassword == null) add("LESSONS_KEY_PASSWORD")
+}
+val releaseSigningStatusText = when {
+    hasReleaseSigning -> "configured"
+    keystorePath == null &&
+        keystorePassword == null &&
+        keystoreKeyAlias == null &&
+        keystoreKeyPassword == null ->
+        "not configured"
+    else -> "partly configured"
+} + if (releaseSigningMissingNames.isEmpty()) {
+    ""
+} else {
+    "; missing=" + releaseSigningMissingNames.joinToString(",")
+}
+
+tasks.register("releaseSigningStatus") {
+    // A safe immutable value keeps secrets and Project references out of the action.
+    val report = releaseSigningStatusText
+    doLast { println("LESSONS_SIGNING_STATUS $report") }
+}
+
 // Version identity can be overridden per build so a tagged release APK is
 // distinguishable from a nightly one. Both fall back to the values below.
 val appVersionName = signingSecret("LESSONS_VERSION_NAME", "lessons.versionName") ?: "0.1.0"

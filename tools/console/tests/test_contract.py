@@ -149,7 +149,8 @@ def test_console_ci_filter_covers_every_external_reader(root):
     assert len(arms) == 1
     inputs = ("tools/console/lessons_console/new_module.py", ".github/workflows/ci.yml",
               ".github/dependabot.yml", "docs/build.md", "server/app/config.py", "server/app/db.py",
-              "server/.env.example", "android/app/build.gradle.kts", ".gitignore")
+              "server/.env.example", "android/app/build.gradle.kts", ".gitignore",
+              "server/app/host.py", "server/pyproject.toml", "server/requirements-host.txt", "requirements.txt")
     assert all(any(fnmatch.fnmatchcase(path, pattern) for pattern in arms[0].split("|"))
                for path in inputs)
     assert 'echo "console=true"' in script
