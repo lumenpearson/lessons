@@ -12,7 +12,7 @@ import androidx.work.OutOfQuotaPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkRequest
-import androidx.work.workDataOf
+import com.lumenpearson.lessons.core.data.di.GraphOwner
 import com.lumenpearson.lessons.core.data.repository.AppSettings
 import java.util.concurrent.TimeUnit
 
@@ -24,6 +24,8 @@ import java.util.concurrent.TimeUnit
  * device that has been offline all day.
  */
 object SyncScheduler {
+
+    // The local class can redraw widgets without starting any server work.
 
     /** Unique name of the background refresh; stable across app versions. */
     const val PERIODIC_WORK_NAME: String = "lessons-sync-periodic"
@@ -46,6 +48,8 @@ object SyncScheduler {
      * which the platform silently rounds up anyway.
      */
     fun schedulePeriodic(context: Context, intervalMinutes: Int) {
+        val app = context.applicationContext
+        if (app !is GraphOwner) return
         val interval = intervalMinutes.toLong()
             .coerceAtLeast(AppSettings.MIN_SYNC_INTERVAL_MINUTES.toLong())
 
@@ -59,7 +63,7 @@ object SyncScheduler {
             )
             .build()
 
-        WorkManager.getInstance(context.applicationContext).enqueueUniquePeriodicWork(
+        WorkManager.getInstance(app).enqueueUniquePeriodicWork(
             PERIODIC_WORK_NAME,
             ExistingPeriodicWorkPolicy.UPDATE,
             request,
@@ -87,6 +91,8 @@ object SyncScheduler {
         context: Context,
         wantsDifferentData: Boolean = false,
     ) {
+        val app = context.applicationContext
+        if (app !is GraphOwner) return
         // Nothing to hand it. The window is the school year that holds today,
         // which the repository works out for itself — a caller asking for «a
         // month» was asking for a window that no longer exists, and the number
@@ -103,7 +109,7 @@ object SyncScheduler {
             builder.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
         }
 
-        WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
+        WorkManager.getInstance(app).enqueueUniqueWork(
             ONE_TIME_WORK_NAME,
             if (wantsDifferentData) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.KEEP,
             builder.build(),

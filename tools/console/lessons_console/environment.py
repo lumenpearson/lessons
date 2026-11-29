@@ -152,7 +152,7 @@ def tools_summary(root: Path) -> str:
         "JDK 21: " + (str(jdk21(root)) if jdk21(root) else "missing; Android tasks disabled"),
         "uv: " + ("available" if shutil.which("uv") else "missing; Prepare disabled"),
         "Buf: " + buf_release(root)[0] + " (verified cache; fetch on first Contract run)",
-        "Signing: unknown; no passwords or Gradle properties are read.",
+        "Signing: request its session-cached presence report explicitly from Build; no passwords are read.",
     ])
 
 

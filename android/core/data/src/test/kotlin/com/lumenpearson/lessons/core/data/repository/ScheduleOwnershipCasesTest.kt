@@ -13,6 +13,21 @@ import org.junit.Test
 
 class ScheduleOwnershipCasesTest {
     @Test
+    fun `an old stream event cannot start a refresh for the newly selected class`() = runTest {
+        val fixture = V2InFlightMembershipTest.Fixture()
+        fixture.seed()
+        val owner = ClassActionOwner(7, fixture.preferences.currentSettings().baseUrl, "synthetic-7")
+        fixture.sessions.select(12)
+        fixture.block = true
+        val before = fixture.dao.snapshot(12)
+
+        assertTrue(fixture.timetable.refresh(owner) is SyncResult.Failed)
+
+        assertTrue(fixture.sent.isEmpty())
+        assertEquals(before, fixture.dao.snapshot(12))
+    }
+
+    @Test
     fun `a still joined inactive class may finish its own request without touching the selected class`() = runTest {
         val fixture = V2InFlightMembershipTest.Fixture()
         fixture.seed()

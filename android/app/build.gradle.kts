@@ -21,6 +21,7 @@ detekt {
     // file ever moves. Named in every module rather than from the root build:
     // cross-configuring subprojects is what this build has always avoided.
     config.setFrom(rootProject.layout.projectDirectory.file("config/detekt/detekt.yml"))
+    source.from("src/standalone/kotlin")
     buildUponDefaultConfig = true
 }
 
@@ -90,6 +91,32 @@ val hasReleaseSigning: Boolean =
         keystoreKeyAlias != null &&
         keystoreKeyPassword != null &&
         File(keystorePath).exists()
+
+val releaseSigningMissingNames = buildList {
+    if (keystorePath == null || !File(keystorePath).exists()) add("LESSONS_KEYSTORE_FILE")
+    if (keystorePassword == null) add("LESSONS_KEYSTORE_PASSWORD")
+    if (keystoreKeyAlias == null) add("LESSONS_KEY_ALIAS")
+    if (keystoreKeyPassword == null) add("LESSONS_KEY_PASSWORD")
+}
+val releaseSigningStatusText = when {
+    hasReleaseSigning -> "configured"
+    keystorePath == null &&
+        keystorePassword == null &&
+        keystoreKeyAlias == null &&
+        keystoreKeyPassword == null ->
+        "not configured"
+    else -> "partly configured"
+} + if (releaseSigningMissingNames.isEmpty()) {
+    ""
+} else {
+    "; missing=" + releaseSigningMissingNames.joinToString(",")
+}
+
+tasks.register("releaseSigningStatus") {
+    // A safe immutable value keeps secrets and Project references out of the action.
+    val report = releaseSigningStatusText
+    doLast { println("LESSONS_SIGNING_STATUS $report") }
+}
 
 // Version identity can be overridden per build so a tagged release APK is
 // distinguishable from a nightly one. Both fall back to the values below.
@@ -261,6 +288,19 @@ android {
         buildConfigField("String", "LEGAL_BASE_URL", "\"$legalBaseUrl\"")
     }
 
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("standard") {
+            dimension = "distribution"
+        }
+        create("standalone") {
+            dimension = "distribution"
+            applicationIdSuffix = ".standalone"
+            buildConfigField("String", "TRANSPORT", "\"none\"")
+            buildConfigField("boolean", "APP_STREAMING", "false")
+        }
+    }
+
     sourceSets {
         // The terms and the privacy policy the first screen's line opens when
         // the browser is not an answer — offline, no browser, a captive portal.
@@ -402,6 +442,7 @@ tasks.withType<Test>().configureEach {
 }
 
 dependencies {
+    add("standaloneImplementation", project(":core:standalone"))
     implementation(project(":core:model"))
     implementation(project(":core:data"))
     implementation(project(":core:designsystem"))

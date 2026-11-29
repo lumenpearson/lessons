@@ -13,6 +13,10 @@ from lessons_console.deploy import Refusal, origin, warmup
 from lessons_console.device import Device, candidate, package, serial
 
 FIELDS = {
+    "android.selected": frozenset({"transport", "variant"}),
+    "host.prepare": frozenset(),
+    "host.start": frozenset({"backend", "session"}),
+    "host.check": frozenset({"backend", "session"}),
     "device.refresh": frozenset(),
     "device.check": frozenset({"serial", "metadata", "package", "version", "sha256"}),
     "device.install": frozenset({"serial", "metadata", "package", "version", "sha256"}),
@@ -38,10 +42,18 @@ def parameters(key: str, values: dict) -> tuple[tuple[str, str], ...]:
         raise Refusal("The selected APK version is malformed.")
     if "metadata" in values and (Path(values["metadata"]).is_absolute()
             or ".." in Path(values["metadata"]).parts or "\\" in values["metadata"]
-            or not values["metadata"].startswith("android/app/build/outputs/apk/")
+            or not (values["metadata"].startswith("android/app/build/outputs/apk/")
+                    or re.fullmatch(r"tools/console/\.runs/artifacts/[0-9a-f]{32}/output-metadata\.json", values["metadata"]))
             or not values["metadata"].endswith("/output-metadata.json")):
         raise Refusal("The selected AGP output metadata path is malformed.")
     result = dict(values)
+    if key == "android.selected":
+        from lessons_console.artifacts import selection
+        selection(result["transport"], result["variant"])
+    if key in {"host.start", "host.check"} and (
+        result["backend"] not in {"pyvoy", "hypercorn"} or not re.fullmatch(r"[0-9a-f]{32}", result["session"])
+    ):
+        raise Refusal("Select one supported Host backend and its owned session.")
     if "origin" in result:
         result["origin"] = origin(result["origin"])
     return tuple(sorted(result.items()))
@@ -95,6 +107,26 @@ def logcat(device: Device, selected: str, application: str) -> None:
 
 def operate(key: str, root: Path, supplied: dict, device=None, fetch=None) -> dict:
     values = dict(parameters(key, supplied))
+    if key == "android.selected":
+        from dataclasses import replace
+
+        from lessons_console.artifacts import selection, snapshot
+        from lessons_console.tasks import BY_KEY, resolve
+        transport, variant = values["transport"], values["variant"]
+        flavor = selection(transport, variant)
+        task = replace(BY_KEY["android.build"], argv=("./gradlew", f":app:assemble{flavor.title()}{variant.title()}"))
+        argv, cwd, env = resolve(task, root)
+        env["LESSONS_APP_STREAMING"] = "false"
+        if transport == "none":
+            env.pop("LESSONS_TRANSPORT", None)
+        else:
+            env["LESSONS_TRANSPORT"] = transport
+        subprocess.run(argv, cwd=cwd, env=env, check=True)
+        return snapshot(root, transport, variant)
+    if key == "host.prepare":
+        from lessons_console.host import prepare
+        prepare(root)
+        return {"status": "prepared"}
     if key == "deploy.warmup":
         return warmup(root, values["origin"], **({"fetch": fetch} if fetch else {}))
     target = device or Device(root)

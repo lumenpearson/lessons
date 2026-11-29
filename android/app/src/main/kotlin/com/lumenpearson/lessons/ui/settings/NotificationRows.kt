@@ -70,9 +70,10 @@ import com.lumenpearson.lessons.core.designsystem.theme.Reveal
  * without waiting until tomorrow morning.
  */
 internal fun LazyListScope.notificationRows(
-    state: SettingsUiState,
-    viewModel: SettingsViewModel,
-    onOpenSection: (SettingsSection) -> Unit,
+    alerts: AlertPreferences,
+    onAlertsChange: ((AlertPreferences) -> AlertPreferences) -> Unit,
+    @StringRes homeworkDescription: Int = R.string.settings_alert_homework_description,
+    onOpenPermissions: () -> Unit,
 ) {
     // One row for every permission this app needs rather than the one it used
     // to name, because notifications arriving late is as broken as notifications
@@ -81,7 +82,7 @@ internal fun LazyListScope.notificationRows(
         val missing = rememberMissingPermissionCount()
         MissingPermissionsRow(
             missing = missing,
-            onOpen = { onOpenSection(SettingsSection.PERMISSIONS) },
+            onOpen = onOpenPermissions,
             modifier = Modifier.padding(horizontal = ScreenPadding),
         )
     }
@@ -93,13 +94,13 @@ internal fun LazyListScope.notificationRows(
                 subtitle = correctedString(R.string.settings_alert_lesson_description),
                 icon = Icons.Rounded.NotificationsActive,
                 tone = accentTone(1),
-                checked = state.settings.alerts.lessonSoon,
-                onCheckedChange = { on -> viewModel.setAlerts { it.copy(lessonSoon = on) } },
+                checked = alerts.lessonSoon,
+                onCheckedChange = { on -> onAlertsChange { it.copy(lessonSoon = on) } },
             )
-            Reveal(visible = state.settings.alerts.lessonSoon) {
+            Reveal(visible = alerts.lessonSoon) {
                 LeadMinutesRow(
-                    selected = state.settings.alerts.lessonLeadMinutes,
-                    onSelect = { minutes -> viewModel.setAlerts { it.copy(lessonLeadMinutes = minutes) } },
+                    selected = alerts.lessonLeadMinutes,
+                    onSelect = { minutes -> onAlertsChange { it.copy(lessonLeadMinutes = minutes) } },
                 )
                 GroupSegmentedItem(
                     title = correctedString(R.string.settings_alert_detail),
@@ -107,8 +108,8 @@ internal fun LazyListScope.notificationRows(
                     icon = Icons.AutoMirrored.Rounded.Notes,
                     tone = accentTone(1),
                     items = LessonAlertDetail.entries,
-                    selectedItem = state.settings.alerts.lessonDetail,
-                    onItemSelected = { detail -> viewModel.setAlerts { it.copy(lessonDetail = detail) } },
+                    selectedItem = alerts.lessonDetail,
+                    onItemSelected = { detail -> onAlertsChange { it.copy(lessonDetail = detail) } },
                     labelProvider = { detail -> correctedString(detail.labelRes) },
                 )
             }
@@ -122,23 +123,23 @@ internal fun LazyListScope.notificationRows(
                 subtitle = correctedString(R.string.settings_alert_morning_description),
                 icon = Icons.Rounded.WbSunny,
                 tone = accentTone(4),
-                checked = state.settings.alerts.morningSummary,
-                onCheckedChange = { on -> viewModel.setAlerts { it.copy(morningSummary = on) } },
+                checked = alerts.morningSummary,
+                onCheckedChange = { on -> onAlertsChange { it.copy(morningSummary = on) } },
             )
-            Reveal(visible = state.settings.alerts.morningSummary) {
+            Reveal(visible = alerts.morningSummary) {
                 GroupTimeItem(
                     title = correctedString(R.string.settings_alert_morning_at),
                     icon = Icons.Rounded.Schedule,
                     tone = accentTone(4),
-                    minutesOfDay = state.settings.alerts.morningAtMinutes,
+                    minutesOfDay = alerts.morningAtMinutes,
                     onMinutesOfDayChange = { minutes ->
-                        viewModel.setAlerts { it.copy(morningAtMinutes = minutes) }
+                        onAlertsChange { it.copy(morningAtMinutes = minutes) }
                     },
                 )
                 WeekdayRow(
-                    selected = state.settings.alerts.morningWeekdays,
+                    selected = alerts.morningWeekdays,
                     onToggle = { day ->
-                        viewModel.setAlerts { alerts ->
+                        onAlertsChange { alerts ->
                             val days = alerts.morningWeekdays
                             alerts.copy(
                                 morningWeekdays = if (day in days) days - day else days + day,
@@ -149,20 +150,20 @@ internal fun LazyListScope.notificationRows(
             }
             GroupSwitchItem(
                 title = correctedString(R.string.settings_alert_homework),
-                subtitle = correctedString(R.string.settings_alert_homework_description),
+                subtitle = correctedString(homeworkDescription),
                 icon = Icons.AutoMirrored.Rounded.MenuBook,
                 tone = accentTone(3),
-                checked = state.settings.alerts.homeworkReminder,
-                onCheckedChange = { on -> viewModel.setAlerts { it.copy(homeworkReminder = on) } },
+                checked = alerts.homeworkReminder,
+                onCheckedChange = { on -> onAlertsChange { it.copy(homeworkReminder = on) } },
             )
-            Reveal(visible = state.settings.alerts.homeworkReminder) {
+            Reveal(visible = alerts.homeworkReminder) {
                 GroupTimeItem(
                     title = correctedString(R.string.settings_alert_homework_at),
                     icon = Icons.Rounded.Schedule,
                     tone = accentTone(3),
-                    minutesOfDay = state.settings.alerts.homeworkAtMinutes,
+                    minutesOfDay = alerts.homeworkAtMinutes,
                     onMinutesOfDayChange = { minutes ->
-                        viewModel.setAlerts { it.copy(homeworkAtMinutes = minutes) }
+                        onAlertsChange { it.copy(homeworkAtMinutes = minutes) }
                     },
                 )
             }
@@ -176,8 +177,8 @@ internal fun LazyListScope.notificationRows(
                 subtitle = correctedString(R.string.settings_alert_changes_description),
                 icon = Icons.Rounded.EditCalendar,
                 tone = accentTone(5),
-                checked = state.settings.alerts.scheduleChanges,
-                onCheckedChange = { on -> viewModel.setAlerts { it.copy(scheduleChanges = on) } },
+                checked = alerts.scheduleChanges,
+                onCheckedChange = { on -> onAlertsChange { it.copy(scheduleChanges = on) } },
             )
         }
     }
@@ -193,26 +194,26 @@ internal fun LazyListScope.notificationRows(
                 subtitle = correctedString(R.string.settings_alert_quiet_description),
                 icon = Icons.Rounded.Bedtime,
                 tone = accentTone(0),
-                checked = state.settings.alerts.quietHours,
-                onCheckedChange = { on -> viewModel.setAlerts { it.copy(quietHours = on) } },
+                checked = alerts.quietHours,
+                onCheckedChange = { on -> onAlertsChange { it.copy(quietHours = on) } },
             )
-            Reveal(visible = state.settings.alerts.quietHours) {
+            Reveal(visible = alerts.quietHours) {
                 GroupTimeItem(
                     title = correctedString(R.string.settings_alert_quiet_from),
                     icon = Icons.Rounded.Bedtime,
                     tone = accentTone(0),
-                    minutesOfDay = state.settings.alerts.quietFromMinutes,
+                    minutesOfDay = alerts.quietFromMinutes,
                     onMinutesOfDayChange = { minutes ->
-                        viewModel.setAlerts { it.copy(quietFromMinutes = minutes) }
+                        onAlertsChange { it.copy(quietFromMinutes = minutes) }
                     },
                 )
                 GroupTimeItem(
                     title = correctedString(R.string.settings_alert_quiet_to),
                     icon = Icons.Rounded.Bedtime,
                     tone = accentTone(0),
-                    minutesOfDay = state.settings.alerts.quietToMinutes,
+                    minutesOfDay = alerts.quietToMinutes,
                     onMinutesOfDayChange = { minutes ->
-                        viewModel.setAlerts { it.copy(quietToMinutes = minutes) }
+                        onAlertsChange { it.copy(quietToMinutes = minutes) }
                     },
                 )
             }
@@ -221,14 +222,14 @@ internal fun LazyListScope.notificationRows(
                 subtitle = correctedString(R.string.settings_alert_holidays_description),
                 icon = Icons.Rounded.BeachAccess,
                 tone = accentTone(3),
-                checked = state.settings.alerts.skipHolidays,
-                onCheckedChange = { on -> viewModel.setAlerts { it.copy(skipHolidays = on) } },
+                checked = alerts.skipHolidays,
+                onCheckedChange = { on -> onAlertsChange { it.copy(skipHolidays = on) } },
             )
         }
     }
 
     item(key = "notifications-test") {
-        TestAlertGroup(alerts = state.settings.alerts)
+        TestAlertGroup(alerts = alerts)
     }
 }
 

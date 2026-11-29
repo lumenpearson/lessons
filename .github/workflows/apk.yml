@@ -378,9 +378,9 @@ jobs:
           RELEASE_SIGNED: ${{ steps.keystore.outputs.signed }}
         run: |
           case "$INPUT_BUILD_TYPE" in
-            debug)   TASKS="assembleDebug" ;;
-            both)    TASKS="assembleDebug assembleRelease" ;;
-            *)       TASKS="assembleRelease" ;;
+            debug)   TASKS=":app:assembleStandardDebug" ;;
+            both)    TASKS=":app:assembleStandardDebug :app:assembleStandardRelease" ;;
+            *)       TASKS=":app:assembleStandardRelease" ;;
           esac
           NATIVE_PROPERTY=""
           if [ "$INPUT_NATIVE_CHECK" = "true" ]; then
@@ -388,7 +388,7 @@ jobs:
               echo "::error::Native checks require release signing."
               exit 1
             fi
-            TASKS="assembleRelease :app:assembleReleaseAndroidTest"
+            TASKS=":app:assembleStandardRelease :app:assembleStandardReleaseAndroidTest"
             NATIVE_PROPERTY="-Plessons.nativeCheck=true"
           fi
           if [ "$INPUT_NATIVE_CHECK" = "true" ]; then
@@ -412,8 +412,14 @@ jobs:
           VERSION_CODE: ${{ steps.version.outputs.code }}
         run: |
           set -euo pipefail
-          MAIN="app/build/outputs/apk/release/app-release.apk"
-          TEST="app/build/outputs/apk/androidTest/release/app-release-androidTest.apk"
+          MAIN="app/build/outputs/apk/standard/release/app-standard-release.apk"
+          test -f "$MAIN"
+          mapfile -t TEST_APKS < <(find "app/build/outputs/apk/androidTest" -type f -name 'app-standard-release-androidTest.apk')
+          if [ "${#TEST_APKS[@]}" -ne 1 ]; then
+            echo "::error::Expected one standard release test APK."
+            exit 1
+          fi
+          TEST="${TEST_APKS[0]}"
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -mindepth 2 -maxdepth 2 -type f -name apksigner | sort -V | tail -n 1)
           test -n "$APKSIGNER"
           certificate() {
@@ -433,7 +439,7 @@ jobs:
           APP_SHA=$(sha256sum "$MAIN" | cut -d ' ' -f 1)
           TEST_SHA=$(sha256sum "$TEST" | cut -d ' ' -f 1)
           mkdir -p "$RUNNER_TEMP/native-check"
-          cp "$TEST" "$RUNNER_TEMP/native-check/"
+          cp "$TEST" "$RUNNER_TEMP/native-check/app-release-androidTest.apk"
           printf '{"source_commit":"%s","version_code":%s,"transport":"connect","certificate_sha256":"%s","app_sha256":"%s","test_sha256":"%s"}\n' \
             "$GITHUB_SHA" "$VERSION_CODE" "$APP_CERT" "$APP_SHA" "$TEST_SHA" > "$RUNNER_TEMP/native-check/native-check.json"
 
@@ -445,15 +451,22 @@ jobs:
 
       - name: Collect APKs
         id: collect
+        env:
+          INPUT_BUILD_TYPE: ${{ inputs.build_type || 'release' }}
         run: |
+          case "$INPUT_BUILD_TYPE" in
+            debug) VARIANTS=(debug) ;;
+            both)  VARIANTS=(debug release) ;;
+            *)     VARIANTS=(release) ;;
+          esac
           mkdir -p "$RUNNER_TEMP/apks"
-          for variant in debug release; do
-            if [ -d "app/build/outputs/apk/$variant" ]; then
-              find "app/build/outputs/apk/$variant" -name '*.apk' -exec cp {} "$RUNNER_TEMP/apks/" \;
-            fi
+          for variant in "${VARIANTS[@]}"; do
+            APK="app/build/outputs/apk/standard/$variant/app-standard-$variant.apk"
+            test -f "$APK"
+            cp "$APK" "$RUNNER_TEMP/apks/app-$variant.apk"
           done
           ls -la "$RUNNER_TEMP/apks/"
-          echo "count=$(find "$RUNNER_TEMP/apks" -name '*.apk' | wc -l)" >> "$GITHUB_OUTPUT"
+          echo "count=${#VARIANTS[@]}" >> "$GITHUB_OUTPUT"
 
       # Deliberately no `retention-days`. This repository's own artifact
       # retention is the only thing that decides how long the APK survives, and

@@ -13,10 +13,10 @@ from lessons_console.tasks import TASKS
 CONTRACT = Path(__file__).with_name("ci_contract.json")
 SKIPPED_JOBS = {
     "changes": "Routing only; does not test the checkout.",
-    "host": "Host lifecycle and live gRPC matrix belong to 6c; 6a does not claim complete CI.",
     "ci": "Aggregates remote job results; there is no equivalent local remote-results gate.",
     "console": "The console's own tests; never recursively launch the console suite.",
 }
+SKIPPED_STEPS = {("host", "The host's log"): "Owned Runner streams the Host output instead of reading CI's background log file."}
 
 
 def inventory(root: Path) -> dict:
@@ -37,6 +37,8 @@ def inventory(root: Path) -> dict:
             # Environments and failure behavior are part of the equivalent, not comments.
             row["env"] = step.get("env", {})
             row["continue-on-error"] = step.get("continue-on-error", False)
+            if (job_name, step.get("name")) in SKIPPED_STEPS:
+                row["reason"] = SKIPPED_STEPS[(job_name, step["name"])]
             rows.append(row)
         jobs[job_name] = {"reason": SKIPPED_JOBS.get(job_name, "Represented gates and reviewed setup/artifact steps."),
                           "job": {key: value for key, value in job.items() if key != "steps"},
@@ -61,7 +63,7 @@ def validate_ci(root: Path) -> None:
         step = next((step for step in jobs[job_name]["steps"] if step.get("name") == name), None)
         if step is None:
             raise AssertionError(f"Gate {task.key} has no CI step")
-        if task.key not in {"prepare", "contract.fresh"} and tuple(shlex.split(step["run"])) != task.argv:
+        if task.key not in {"prepare", "contract.fresh", "host.prepare", "host.start"} and tuple(shlex.split(step["run"])) != task.argv:
             raise AssertionError(f"Gate argv drift: {task.key}")
         condition = step.get("if", "success()")
         if (condition == "success() || failure()") != task.always:
@@ -70,13 +72,23 @@ def validate_ci(root: Path) -> None:
         if cwd != task.cwd:
             raise AssertionError(f"Gate cwd drift: {task.key}")
     # Nothing executable can disappear under an unclassified new job or action.
-    if set(jobs) - {"server", "android", "contract"} - set(SKIPPED_JOBS):
+    if set(jobs) - {"server", "android", "contract", "host"} - set(SKIPPED_JOBS):
         raise AssertionError("Unclassified CI job")
-    for job_name in ("server", "android", "contract"):
+    for job_name in ("server", "android", "contract", "host"):
         for step in jobs[job_name]["steps"]:
             if ("run" in step and "\n" not in step["run"] and step.get("name")
-                    and (job_name, step["name"]) not in declared):
+                    and (job_name, step["name"]) not in declared and (job_name, step["name"]) not in SKIPPED_STEPS):
                 raise AssertionError("Unrepresented single-line gate")
+    for job, name in SKIPPED_STEPS:
+        assert any(step.get("name") == name for step in jobs[job]["steps"]), "Stale CI step exception"
+    from lessons_console.host import ci_contract, environment
+    contract = ci_contract(root)
+    start = next(step for step in contract["steps"] if step.get("name") == "Start the host")
+    local = environment(root, "0" * 32)
+    assert all(local[name] == value for name, value in start["env"].items() if name != "DATABASE_URL")
+    assert "LESSONS_TARGET" not in local and local["DATABASE_URL"].startswith("sqlite+aiosqlite:///")
+    install = next(step["run"] for step in contract["steps"] if step.get("name") == "Install")
+    assert shlex.split(install) == ["pip", "install", "-r", "../requirements.txt", "-r", "requirements-host.txt", "-e", ".[dev,host-check]"]
     buf_step = next(step for step in jobs["contract"]["steps"] if step.get("uses", "").startswith("bufbuild/buf-action@"))
     assert buf_step["with"]["lint"] is True
     assert buf_step["with"]["breaking"] is not False

@@ -355,7 +355,7 @@ object SchoolAlerts {
     fun onDataChanged(context: Context) {
         val appContext = context.applicationContext
         runCatching {
-            Graph.ensureInitialized(appContext)
+            val timetableReads = Graph.backgroundTimetable(appContext)
             val preferences = LessonsPreferences(appContext)
             runBlocking {
                 val settings = preferences.currentSettings()
@@ -366,7 +366,7 @@ object SchoolAlerts {
                     // better: a fingerprint that moved because the *reading*
                     // narrowed would announce «Расписание изменилось» to
                     // everybody, once, on the sync after the update.
-                    val timetable = Graph.container.timetableRepository.snapshotAroundToday()
+                    val timetable = timetableReads.snapshotAroundToday()
                     val current = timetable?.let { ScheduleFingerprint.of(it) }
                     if (current != null) {
                         val previous = preferences.scheduleFingerprint()
@@ -427,7 +427,7 @@ object SchoolAlerts {
     private fun read(context: Context): Pair<Timetable, AlertPreferences>? = runCatching {
         // The alarm can be the first thing to run after a process restart, so
         // the graph may not exist yet. Same reason SyncWorker opens with this.
-        Graph.ensureInitialized(context)
+        val timetableReads = Graph.backgroundTimetable(context)
         // This `runBlocking` re-enters the repository's own `ioDispatcher`,
         // because `snapshot` opens with `withContext(ioDispatcher)`. It is safe
         // on `Dispatchers.IO`, which is a pool of sixty-four and hands the work
@@ -450,7 +450,7 @@ object SchoolAlerts {
             // of May, where the year runs out and the next one has not been
             // fetched. What is not covered is reported as «no data», so nothing
             // here may ask about a date further out than the planner's horizon.
-            val timetable = Graph.container.timetableRepository.snapshotAroundToday()
+            val timetable = timetableReads.snapshotAroundToday()
                 ?: return@runBlocking null
             timetable to LessonsPreferences(context).currentSettings().alerts
         }

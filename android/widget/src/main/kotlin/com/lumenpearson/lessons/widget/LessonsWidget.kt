@@ -20,7 +20,6 @@ import androidx.glance.appwidget.provideContent
 import com.lumenpearson.lessons.core.data.di.Graph
 import com.lumenpearson.lessons.core.data.locale.AppLocale
 import com.lumenpearson.lessons.core.data.repository.ShellMode
-import com.lumenpearson.lessons.core.data.repository.ShellModeSource
 import com.lumenpearson.lessons.core.data.repository.drawnByWidget
 import com.lumenpearson.lessons.core.model.AppLanguage
 import com.lumenpearson.lessons.core.model.DayState
@@ -31,7 +30,6 @@ import com.lumenpearson.lessons.widget.ui.DayLoad
 import com.lumenpearson.lessons.widget.ui.LessonsWidgetBody
 import java.time.LocalDate
 import java.time.LocalDateTime
-import kotlinx.coroutines.flow.first
 
 /**
  * The home-screen widget.
@@ -224,7 +222,7 @@ class LessonsWidget : GlanceAppWidget() {
      * a school basement.
      */
     private suspend fun loadSnapshot(context: Context): Snapshot {
-        val container = Graph.container
+        val timetableReads = Graph.backgroundTimetable(context)
         // The fortnight around today, not the school year. Every date this
         // render asks about is inside that bound — `snapshotOf` lists them —
         // and the one that is not, «what is the next school day», is carried
@@ -237,13 +235,11 @@ class LessonsWidget : GlanceAppWidget() {
         // count as the family's activity and keep a session alive with nobody
         // behind it. Outside a class there is no class timetable to read, so
         // Room is not asked at all.
-        val (mode, timetable) = readModeAndTimetable(container.shellMode) {
-            container.timetableRepository.snapshotAroundToday()
-        }
+        val (mode, timetable) = readModeAndTimetable(timetableReads.widgetMode, timetableReads.snapshotAroundToday)
         // Through `drawnByWidget` and nothing wider: it is also what decides
         // whether a settings change asks this widget to redraw (#188), so a
         // setting read here from anywhere else would be drawn and never updated.
-        val settings = container.settingsRepository.settings.first().drawnByWidget
+        val settings = timetableReads.settings().drawnByWidget
 
         // The school's wall clock, not the phone's. These differ whenever the
         // device has travelled, and permanently for anyone following a school
@@ -278,9 +274,9 @@ class LessonsWidget : GlanceAppWidget() {
  * to a diary and in no class drew the sentence sending it to join one.
  */
 internal suspend fun readModeAndTimetable(
-    shell: ShellModeSource,
+    currentMode: suspend () -> ShellMode,
     timetable: suspend () -> Timetable?,
 ): Pair<ShellMode, Timetable?> {
-    val mode = shell.current().mode
+    val mode = currentMode()
     return mode to if (mode == ShellMode.CLASS) timetable() else null
 }

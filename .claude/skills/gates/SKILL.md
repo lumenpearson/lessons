@@ -27,13 +27,15 @@ that happens and names both trees (#312).
    after ruff — the owner asked for it through that day's audit (#210) — and still worth
    running before a push: seconds here, minutes there. It is the thing that reproduces the
    «🗓 Четверти» crash.
-3. `pytest -q -n auto`, bare, from `server/` with its venv active — 3910 tests today, six of
+3. `pytest -q -n auto`, bare, from `server/` with its venv active — 3916 tests today, six of
    them skipped unless a host is running (`-m host`, CI's «Host» job), plus eleven
    PostgreSQL-only lock checks skipped on SQLite, and
    **the exact command CI runs**. Not `python -m pytest`: the `-m` form puts the current
    directory on `sys.path` and the bare one does not, so whatever leans on that passes here and
    fails on CI (CLAUDE.md, «Commands»; #310). Local worker caps and report paths belong
    in the evidence; they do not turn a focused selection into a full gate.
+   On Windows, verify that `shutil.which("bash")` resolves to Git for Windows before
+   pytest. Prepend its `bin` directory to the child PATH if the WSL launcher is first.
 
 4. `python scripts/check_test_counts.py server --junit work/pytest.xml` — after the full
    gate, compare its default JUnit report with `docs/counts.json` (#660).
@@ -42,11 +44,11 @@ Narrower while iterating: `python -m pytest -q tests/test_schedule.py -k parity`
 
 ## Android, from `android/`
 
-1. `./gradlew test` — all JVM unit tests across the five modules, 2202 today.
+1. `./gradlew test` — all JVM unit tests across the six modules, 2232 today.
 2. `./gradlew assembleDebug`
 3. `./gradlew assembleRelease` — **not optional.** CI builds both on every push, because R8
    and resource shrinking are where "worked in debug" stops being true.
-4. `./gradlew detekt` — static analysis of the Kotlin, all five modules, about half a
+4. `./gradlew detekt` — static analysis of the Kotlin, all six modules, about half a
    minute. Neither `test` nor the assembles run it, so it is a gate of its own. It fails on
    a finding the module's `detekt-baseline.xml` does not hold: fix it, or `@Suppress` it at
    the declaration with the reason. Do not regenerate a baseline to make a new finding go
@@ -83,8 +85,15 @@ count check above; «Contract (Buf)» when
 the contract changed; and «Host», under pyvoy and hypercorn, whenever the server job runs: the
 host started on SQLite, and `pytest -m host` asking it over native gRPC — tests the ordinary
 run skips, and which need a Linux runner, the host's lock and a network; and last «CI», which
-passes only when every job before it succeeded or was skipped, the one check `main` requires
-(#424). Nothing else.
+passes only when every job before it succeeded or was skipped, the one check `master` requires
+(#424). «Console» is the path-filtered Linux/Windows matrix for the separate
+`tools/console/` project. Its locked Ruff and pytest gates cover the console and
+its reviewed external CI/build/host inputs; see `.claude/agents/build-ci.md`.
+
+From `tools/console/`, run `uv run --locked ruff check lessons_console tests`
+and `uv run --locked pytest -q`. Console fixtures do not run the Android/server
+product gates. A changed Android build script still requires the Android gates
+above; a changed server implementation still requires its own gates.
 
 ## Updating measured counts
 

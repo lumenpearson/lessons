@@ -31,6 +31,7 @@ from lessons_console.environment import (
     setting_status,
     tools_summary,
 )
+from lessons_console.host import Host
 from lessons_console.panels import DeployPanel, DevicePanel
 from lessons_console.runner import Runner
 from lessons_console.tasks import BATCHES, BY_KEY, TASKS, bind, disabled_reason
@@ -56,6 +57,25 @@ class Admission(ModalScreen[bool]):
         self.dismiss(event.button.id == "admit")
 
 
+class HostOverlap(ModalScreen[str]):
+    def __init__(self, message: str, stop_required: bool = False, starting: bool = False):
+        super().__init__()
+        self.message, self.stop_required, self.starting = message, stop_required, starting
+
+    def compose(self) -> ComposeResult:
+        with VerticalScroll(id="admission"):
+            yield Label(self.message)
+            yield Static("These console workloads share memory and files. Choose how to proceed.")
+            with Horizontal():
+                yield Button("Wait for heavy job" if self.starting else "Stop Host then run", id="overlap-stop")
+                if not self.stop_required:
+                    yield Button("Run alongside", id="overlap-alongside", variant="warning")
+                yield Button("Cancel", id="overlap-cancel")
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        self.dismiss((event.button.id or "").removeprefix("overlap-"))
+
+
 class Console(App):
     TITLE = "Lessons console — local developer tools"
     BINDINGS: ClassVar = [("q", "quit", "Quit safely"), ("r", "refresh", "Refresh"), ("c", "cancel", "Cancel active jobs")]
@@ -66,7 +86,7 @@ class Console(App):
     RichLog { height: 1fr; min-height: 8; }
     #queue { height: auto; max-height: 8; }
     #admission { width: 75%; height: auto; max-height: 80%; border: thick $warning; padding: 2; background: $surface; }
-    Admission { align: center middle; background: $background 70%; }
+    Admission, HostOverlap { align: center middle; background: $background 70%; }
     #environment-info { height: auto; padding: 1; }
     #settings { height: auto; padding: 1; }
     #deploy-origin { width: 1fr; }
@@ -89,12 +109,14 @@ class Console(App):
         self._device_busy = False
         self._deploy_run = None
         self._candidates = {}
+        self.host = Host(self.root, self.runner, self.render_runs)
+        self._signing_cache = None
 
     def compose(self) -> ComposeResult:
         yield Header()
         yield Static(
             "One heavy console job runs at a time, with live logs and a visible queue. "
-            "Host execution / transport selectors: 6c. "
+            "Build standard REST/Connect or a local Standalone APK. gRPC and streaming await accepted 5c. "
             "Local represented gates do not establish complete CI, signed-device or production acceptance.",
             id="boundary",
         )
@@ -103,7 +125,7 @@ class Console(App):
             for tab in ("Build", "Contract"):
                 with TabPane(tab, id=tab.lower()):
                     with Horizontal():
-                        yield Select([(task.name, task.key) for task in TASKS if task.tab == tab],
+                        yield Select([(task.name, task.key) for task in TASKS if task.tab == tab and task.key != "android.selected"],
                                      allow_blank=False, id=tab.lower() + "-task")
                         yield Button("Run", id="run-" + tab.lower(), variant="primary")
                     if tab == "Build":
@@ -111,6 +133,14 @@ class Console(App):
                             yield Button("Server gates", id="batch-server")
                             yield Button("Android gates", id="batch-android")
                             yield Button("Cancel jobs", id="cancel")
+                        with Horizontal():
+                            yield Select(
+                                [("REST", "rest"), ("Connect", "connect"), ("Standalone", "none")],
+                                value="connect", allow_blank=False, id="apk-transport",
+                            )
+                            yield Select([("Debug", "debug"), ("Release", "release")], value="debug", allow_blank=False, id="apk-variant")
+                            yield Button("Build selected APK", id="selected-apk")
+                            yield Button("Signing status", id="signing-status-request")
                         yield Select(self.history_options(), value="current", allow_blank=False,
                                      id="history")
                     else:
@@ -129,6 +159,7 @@ class Console(App):
                 yield Static("Discovering tools…", id="environment-info", markup=False)
                 yield Static("", id="settings", markup=False)
                 yield Static("", id="policy", markup=False)
+                yield Static("Signing status: not requested. Presence only; no certificate proof.", id="signing-status", markup=False)
             with TabPane("Docs", id="docs"):
                 documents = [self.root / "CLAUDE.md", self.root / "HANDOVER.md"]
                 documents.extend(sorted((self.root / "docs").rglob("*.md")))
@@ -209,6 +240,17 @@ class Console(App):
             self._operations.append(asyncio.create_task(self.device_action(identifier)))
         elif identifier == "deploy-warmup":
             self._operations.append(asyncio.create_task(self.deploy_action()))
+        elif identifier == "selected-apk":
+            task = bind("android.selected", {"transport": self.query_one("#apk-transport", Select).value,
+                                             "variant": self.query_one("#apk-variant", Select).value})
+            await self.request_tasks((task,))
+        elif identifier == "signing-status-request":
+            if self._signing_cache:
+                self.notify("Cached signing presence: " + self._signing_cache["status"] + ". Restart the console to refresh.")
+            else:
+                await self.request_start(("android.signing",))
+        elif identifier.startswith("host-"):
+            self._operations.append(asyncio.create_task(self.host_action(identifier)))
         elif identifier.startswith("run-"):
             tab = identifier.removeprefix("run-")
             key = self.query_one("#" + tab + "-task", Select).value
@@ -218,16 +260,72 @@ class Console(App):
             await self.request_start(BATCHES[identifier.removeprefix("batch-") + ".all"])
 
     async def request_start(self, keys: tuple[str, ...]) -> None:
-        if any(BY_KEY[key].heavy for key in keys):
+        if keys == ("android.signing",) and self._signing_cache:
+            self.notify("Cached signing presence: " + self._signing_cache["status"] + ". Restart to refresh.")
+            return
+        await self.request_tasks(tuple(BY_KEY[key] for key in keys))
+
+    async def request_tasks(self, tasks: tuple) -> None:
+        if (self.host.active or self.host.starting) and any(task.heavy for task in tasks):
+            stop_required = any(task.key in {"prepare", "host.prepare", "contract.generate"} for task in tasks)
+            def choice(answer):
+                async def apply():
+                    if answer == "stop":
+                        await self.host.stop()
+                        await self.admit_tasks(tasks)
+                    elif answer == "alongside" and not stop_required:
+                        await self.admit_tasks(tasks)
+                self._operations.append(asyncio.create_task(apply()))
+            self.push_screen(HostOverlap("A local Host is running or starting" + ("; this task must stop it first." if stop_required else "."), stop_required), choice)
+            return
+        await self.admit_tasks(tasks)
+
+    async def admit_tasks(self, tasks: tuple) -> None:
+        if any(task.heavy for task in tasks):
             try:
                 occupants = await asyncio.to_thread(self.emulator_detector)
             except (OSError, RuntimeError, TimeoutError):
                 occupants = []
                 self.notify("Emulator detection unavailable; check whether an emulator is running.", severity="warning")
             if occupants:
-                self.push_screen(Admission(occupants), lambda admitted: self.start(keys) if admitted else None)
+                self.push_screen(Admission(occupants), lambda admitted: self.start_tasks(tasks) if admitted else None)
                 return
-        self.start(keys)
+        self.start_tasks(tasks)
+
+    async def host_action(self, identifier: str) -> None:
+        try:
+            if identifier == "host-stop":
+                await self.host.stop()
+            elif identifier == "host-prepare":
+                await self.request_start(("host.prepare",))
+            elif identifier == "host-check":
+                await self.host.check()
+            elif identifier == "host-start":
+                backend = self.query_one("#host-backend", Select).value
+                if any(run.task.heavy and not run.finished.is_set() for run in self.runner.runs):
+                    epoch = self._cancel_epoch
+                    stop_required = self.host.mutation_pending
+                    def choice(answer):
+                        async def apply():
+                            if answer == "stop":
+                                await asyncio.gather(*(run.finished.wait() for run in self.runner.runs if run.task.heavy))
+                                await self.launch_host(backend, epoch)
+                            elif answer == "alongside" and not stop_required:
+                                await self.launch_host(backend, epoch)
+                        self._operations.append(asyncio.create_task(apply()))
+                    self.push_screen(HostOverlap("Preparation/generation must finish before Host startup." if stop_required else "A heavy console job is active.", stop_required=stop_required, starting=True), choice)
+                else:
+                    await self.host.start(backend)
+        except (Refusal, OSError, TimeoutError) as error:
+            self.notify(str(error) if isinstance(error, Refusal) else "The local Host could not be prepared or started.", severity="warning")
+
+    async def launch_host(self, backend: str, epoch: int) -> None:
+        if epoch != self._cancel_epoch:
+            return
+        try:
+            await self.host.start(backend)
+        except (Refusal, OSError, TimeoutError) as error:
+            self.notify(str(error) if isinstance(error, Refusal) else "The local Host could not be started.", severity="warning")
 
     async def device_action(self, identifier: str) -> None:
         if identifier == "device-stop":
@@ -275,7 +373,7 @@ class Console(App):
             if identifier == "device-refresh":
                 self._candidates = {item.metadata: item for item in found}
                 self.query_one("#device-apk", Select).set_options([
-                    (f"{item.package} · {item.version} · {item.metadata}", item.metadata) for item in found])
+                    (f"{item.selection or 'AGP'} · {item.package} · {item.version} · {item.metadata}", item.metadata) for item in found])
                 online = owned.result.get("devices", [])
                 if not isinstance(online, list) or any(not isinstance(item, str) for item in online):
                     raise Refusal("Device discovery returned an unsupported result.")
@@ -319,13 +417,15 @@ class Console(App):
             self.query_one("#checkout-status", Static).update("Ready for this checkout: not checked.")
 
     def start(self, keys: tuple[str, ...]) -> None:
+        self.start_tasks(tuple(BY_KEY[key] for key in keys))
+
+    def start_tasks(self, tasks: tuple) -> None:
         epoch = self._cancel_epoch
         async def execute_batch() -> None:
             failed = False
-            for key in keys:
+            for task in tasks:
                 if epoch != self._cancel_epoch:
                     break
-                task = BY_KEY[key]
                 if failed and not task.always:
                     continue
                 reason = await asyncio.to_thread(disabled_reason, task, self.root)
@@ -335,8 +435,17 @@ class Console(App):
                     self.notify(reason, severity="warning", timeout=10)
                     failed = True
                     continue
-                run = self.runner.submit(task)
+                try:
+                    run = self.runner.submit(task)
+                except Refusal as error:
+                    self.notify(str(error), severity="warning")
+                    break
                 await run.finished.wait()
+                if run.state == "passed" and task.key == "android.signing" and run.result:
+                    self._signing_cache = run.result
+                    self.query_one("#signing-status", Static).update(
+                        "Signing presence (cached this session): " + run.result["status"] + "; missing: "
+                        + (run.result["missing"] or "none") + ". This is not certificate proof.")
                 if run.state == "cancelled":
                     break
                 if run.state != "passed":
@@ -346,6 +455,12 @@ class Console(App):
     def render_runs(self) -> None:
         if not self.is_mounted:
             return
+        if self.host.session:
+            current = self.host.session
+            self.query_one("#host-status", Static).update("Local Host: " + current.backend + " " + current.status + "; loopback:8000; disposable SQLite.")
+        self.query_one("#host-backend", Select).disabled = self.host.active or self.host.starting
+        self.query_one("#host-check-status", Static).update("Host marker results: " + "; ".join(
+            name + " " + self.host.results.get(name, "not checked") for name in ("pyvoy", "hypercorn")) + ". Both backends are required for a matrix claim.")
         self.query_one("#queue", Static).update("\n".join(
             f"{run.task.name}: {run.state}" for run in self.runner.runs[-8:]
         ) or "No console jobs. External occupants remain unknown.")
@@ -369,6 +484,7 @@ class Console(App):
         self._cancel_epoch += 1
         self._device_epoch += 1
         self._deploy_epoch += 1
+        self.host.generation += 1
         for run in self.runner.runs:
             if not run.finished.is_set():
                 run.cancel.set()
@@ -378,6 +494,7 @@ class Console(App):
         await asyncio.gather(*self._batches, return_exceptions=True)
         await asyncio.gather(*self._operations, return_exceptions=True)
         await self.runner.close()
+        await self.host.stop()
         self.exit()
 
     async def on_unmount(self) -> None:
@@ -385,6 +502,7 @@ class Console(App):
         await asyncio.gather(*self._batches, return_exceptions=True)
         await asyncio.gather(*self._operations, return_exceptions=True)
         await self.runner.close()
+        await self.host.stop()
 
 
 def main() -> None:

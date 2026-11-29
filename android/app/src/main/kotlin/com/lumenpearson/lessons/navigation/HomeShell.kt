@@ -233,6 +233,10 @@ internal fun HomeShell(
     // pressed; the remembered one covers the launch until then (#228).
     if (home == ShellHome.TIMETABLE) {
         LaunchedEffect(Unit) { settingsViewModel.refreshDeviceLink() }
+        LifecycleStartEffect(calendarViewModel) {
+            val watching = scope.launch { calendarViewModel?.observeClassChanges() }
+            onStopOrDispose { watching.cancel() }
+        }
     }
 
     var settingsOpen by rememberSaveable { mutableStateOf(false) }

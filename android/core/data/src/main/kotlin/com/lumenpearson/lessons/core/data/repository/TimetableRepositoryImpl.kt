@@ -196,6 +196,10 @@ internal class TimetableRepositoryImpl(
         syncYear(SchoolYear.openingYearOf(todayAtSchool()))
     }
 
+    internal suspend fun refresh(owner: ClassActionOwner): SyncResult = withContext(ioDispatcher) {
+        syncYear(SchoolYear.openingYearOf(todayAtSchool()), owner)
+    }
+
     override suspend fun refreshYear(openingYear: Int): SyncResult = withContext(ioDispatcher) {
         syncYear(openingYear)
     }
@@ -214,11 +218,17 @@ internal class TimetableRepositoryImpl(
 
     private val flights = SingleFlight<SyncRequest, SyncResult>()
 
-    private suspend fun syncYear(openingYear: Int): SyncResult {
+    private suspend fun syncYear(openingYear: Int, expected: ClassActionOwner? = null): SyncResult {
         val owner = membership?.capture()
-        if (membership != null && owner == null) return SyncResult.Unauthorised
-        val request = SyncRequest(owner?.classId ?: activeClassId.first(), openingYear, owner?.credentials)
-        return flights.run(request) { fetchYear(request) }
+        return when {
+            membership != null && owner == null -> SyncResult.Unauthorised
+            expected != null && (owner == null || !expected.matches(owner.classId, owner.credentials)) ->
+                SyncResult.Failed("The membership changed before refresh")
+            else -> {
+                val request = SyncRequest(owner?.classId ?: activeClassId.first(), openingYear, owner?.credentials)
+                flights.run(request) { fetchYear(request) }
+            }
+        }
     }
 
     /**

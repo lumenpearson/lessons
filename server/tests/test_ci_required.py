@@ -103,15 +103,16 @@ def test_requested_apk_source_is_checked_before_signing(expected, actual, allowe
 @pytest.mark.parametrize(
     "native,build_type,signed,test_fails,expected_calls,passes",
     [
-        (False, "release", "true", False, [["test", "assembleRelease"]], True),
-        (False, "debug", "false", False, [["test", "assembleDebug"]], True),
-        (False, "both", "true", False, [["test", "assembleDebug", "assembleRelease"]], True),
+        (False, "release", "true", False, [["test", ":app:assembleStandardRelease"]], True),
+        (False, "debug", "false", False, [["test", ":app:assembleStandardDebug"]], True),
+        (False, "both", "true", False,
+         [["test", ":app:assembleStandardDebug", ":app:assembleStandardRelease"]], True),
         (True, "release", "true", False,
-         [["test"], ["assembleRelease", ":app:assembleReleaseAndroidTest",
+         [["test"], [":app:assembleStandardRelease", ":app:assembleStandardReleaseAndroidTest",
                        "-Plessons.nativeCheck=true"]], True),
         (True, "release", "false", False, [], False),
         (True, "release", "true", True, [["test"]], False),
-        (False, "release", "true", True, [["test", "assembleRelease"]], False),
+        (False, "release", "true", True, [["test", ":app:assembleStandardRelease"]], False),
     ],
     ids=["ordinary-release", "ordinary-debug", "ordinary-both", "native",
          "native-unsigned", "native-test-failure", "ordinary-test-failure"],
@@ -175,14 +176,14 @@ def test_native_apk_pair_requires_one_common_verified_signing_identity(
     signer.parent.mkdir(parents=True)
     signer.write_text(
         '#!/usr/bin/env bash\ncase "$3" in\n'
-        '*/app-release.apk) printf "%s" "$FAKE_APP_CERTS"; '
+        '*/app-standard-release.apk) printf "%s" "$FAKE_APP_CERTS"; '
         '[ "$FAKE_VALID" = "true" ] || exit 9 ;;\n'
-        '*/app-release-androidTest.apk) printf "%s" "$FAKE_TEST_CERTS" ;;\n'
+        '*/app-standard-release-androidTest.apk) printf "%s" "$FAKE_TEST_CERTS" ;;\n'
         '*) exit 19 ;;\nesac\n', encoding="utf-8",
     )
     signer.chmod(0o755)
-    for relative in ("app/build/outputs/apk/release/app-release.apk",
-                     "app/build/outputs/apk/androidTest/release/app-release-androidTest.apk"):
+    for relative in ("app/build/outputs/apk/standard/release/app-standard-release.apk",
+                     "app/build/outputs/apk/androidTest/standard/release/app-standard-release-androidTest.apk"):
         path = tmp_path / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b"Local shell-control fixture, not an installable APK")
@@ -206,6 +207,33 @@ def test_native_apk_pair_requires_one_common_verified_signing_identity(
         metadata = json.loads(receipt.read_text())
         assert metadata["certificate_sha256"] == "a" * 64
         assert metadata["source_commit"] == "c" * 40
+        archived = tmp_path / "native-check/app-release-androidTest.apk"
+        assert archived.read_bytes() == b"Local shell-control fixture, not an installable APK"
+
+
+def test_apk_collection_preserves_standard_names_and_ignores_standalone(tmp_path) -> None:
+    bash = shutil.which("bash")
+    assert bash is not None
+    apk = yaml.safe_load((ROOT / ".github/workflows/apk.yml").read_text(encoding="utf-8"))
+    collect = next(step for step in apk["jobs"]["build"]["steps"] if step.get("id") == "collect")
+    for flavor in ("standard", "standalone"):
+        for variant in ("debug", "release"):
+            directory = tmp_path / f"app/build/outputs/apk/{flavor}/{variant}"
+            directory.mkdir(parents=True)
+            (directory / f"app-{flavor}-{variant}.apk").write_text(flavor, encoding="utf-8")
+    result = subprocess.run(
+        [bash, "-e", "-c", collect["run"]], cwd=tmp_path,
+        env={**os.environ, "INPUT_BUILD_TYPE": "both", "RUNNER_TEMP": tmp_path.as_posix(),
+             "GITHUB_OUTPUT": (tmp_path / "outputs").as_posix()},
+        capture_output=True, text=True, check=False, timeout=30,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    files = {
+        file.name: file.read_text(encoding="utf-8")
+        for file in (tmp_path / "apks").glob("*.apk")
+    }
+    assert files == {"app-debug.apk": "standard", "app-release.apk": "standard"}
+    assert (tmp_path / "outputs").read_text(encoding="utf-8").splitlines() == ["count=2"]
 
 
 def test_the_summary_job_needs_every_other_job_and_runs_whatever_they_ended_as() -> None:
