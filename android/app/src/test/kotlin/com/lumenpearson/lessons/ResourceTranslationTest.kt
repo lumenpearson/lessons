@@ -149,9 +149,15 @@ class ResourceTranslationTest {
 
     /** The guard is only as wide as the list it walks, so the list is asserted. */
     @Test
-    fun `every module that ships strings is covered`() {
+    fun `every source set that ships strings is covered`() {
         assertEquals(
-            listOf("app", "core/data", "core/designsystem", "widget"),
+            listOf(
+                "app/src/main",
+                "app/src/standalone",
+                "core/data/src/main",
+                "core/designsystem/src/main",
+                "widget/src/main",
+            ),
             modules.map { it.module },
         )
     }
@@ -199,8 +205,8 @@ class ResourceTranslationTest {
         }
 
         /**
-         * Every module's `src/main/res` that has a `values/strings.xml`, paired
-         * with the module path, found from wherever the test runner happens to
+         * Every source set's `res` that has a `values/strings.xml`, paired
+         * with the source set path, found from wherever the test runner happens to
          * have started. Gradle runs unit tests with the module directory as the
          * working directory; running them from the repository root, as an IDE
          * sometimes does, has to work too — so the walk is upwards, for the
@@ -218,8 +224,11 @@ class ResourceTranslationTest {
                         listOf(child) + child.listFiles().orEmpty().toList()
                     }
                     return@lazy candidates
-                        .filter { File(it, "src/main/res/values/strings.xml").isFile }
-                        .map { it.relativeTo(root).invariantSeparatorsPath to File(it, "src/main/res") }
+                        .flatMap { module ->
+                            File(module, "src").listFiles().orEmpty().map { File(it, "res") }
+                        }
+                        .filter { File(it, "values/strings.xml").isFile }
+                        .map { it.parentFile.relativeTo(root).invariantSeparatorsPath to it }
                         .sortedBy { it.first }
                         .also { assertTrue("No module ships strings under $root", it.isNotEmpty()) }
                 }

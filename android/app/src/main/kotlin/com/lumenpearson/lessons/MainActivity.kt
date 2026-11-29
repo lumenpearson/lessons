@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -30,6 +31,12 @@ import com.lumenpearson.lessons.ui.developer.VisualTools
 import com.lumenpearson.lessons.ui.translate.CorrectionHost
 import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
+
+/** Optional activity content supplied by an application flavor. */
+interface MainContentOwner {
+    @Composable
+    fun MainContent(openDate: LocalDate?, onDateOpened: () -> Unit)
+}
 
 /**
  * The one and only Activity.
@@ -93,12 +100,26 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Installed before anything else can throw. It records nothing until the
         // stored preference turns it on, which the effect below does.
-        CrashReporter.install(this)
+        val flavorContent = application as? MainContentOwner
+        if (flavorContent == null) CrashReporter.install(this)
         // Drawn behind the system bars; the screens below apply the insets. The
         // call is repeated from the composition below, once the stored theme is
         // known — see the effect there.
         enableEdgeToEdge()
         pendingDate.value = intent?.consumeRequestedDate()
+        if (flavorContent == null) {
+            setStandardContent()
+        } else {
+            setContent {
+                val openDate by pendingDate.collectAsStateWithLifecycle()
+                ProvidePowerSaveMode {
+                    flavorContent.MainContent(openDate) { pendingDate.value = null }
+                }
+            }
+        }
+    }
+
+    private fun setStandardContent() {
         setContent {
             // Outermost, because the theme reveal's state below is created
             // above the theme and has to know about battery saver too: one

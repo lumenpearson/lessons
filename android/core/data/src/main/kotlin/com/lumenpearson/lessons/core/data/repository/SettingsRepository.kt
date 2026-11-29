@@ -1,5 +1,7 @@
 package com.lumenpearson.lessons.core.data.repository
 
+import android.content.Context
+import com.lumenpearson.lessons.core.data.datastore.LessonsPreferences
 import com.lumenpearson.lessons.core.model.AppLanguage
 import kotlinx.coroutines.flow.Flow
 
@@ -31,4 +33,11 @@ interface SettingsRepository {
      * before anything can collect [settings]. Everything else reads the flow.
      */
     fun languageBlocking(): AppLanguage
+
+    companion object {
+        fun local(context: Context): SettingsRepository {
+            val app = context.applicationContext
+            return deviceSettingsWithEffects(app, LessonsPreferences(app))
+        }
+    }
 }

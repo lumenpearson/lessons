@@ -39,7 +39,7 @@ import com.lumenpearson.lessons.core.data.repository.SessionRepository
 import com.lumenpearson.lessons.core.data.repository.SessionRepositoryImpl
 import com.lumenpearson.lessons.core.data.repository.ScheduleMembership
 import com.lumenpearson.lessons.core.data.repository.SettingsRepository
-import com.lumenpearson.lessons.core.data.repository.SettingsRepositoryImpl
+import com.lumenpearson.lessons.core.data.repository.deviceSettingsWithEffects
 import com.lumenpearson.lessons.core.data.repository.TimetableRepository
 import com.lumenpearson.lessons.core.data.repository.TimetableRepositoryImpl
 import com.lumenpearson.lessons.core.data.docs.DocsRepositoryImpl
@@ -347,16 +347,7 @@ class DefaultLessonsContainer(
     override val sessionRepository: SessionRepository get() = sessionImplementation
 
     override val settingsRepository: SettingsRepository by lazy {
-        SettingsRepositoryImpl(
-            preferences = preferences,
-            // `onAlertsChanged` and not `reschedule`: a preference change is
-            // the one moment that also has to answer for what is already on
-            // the shade, and it is the only caller that may — see the KDoc.
-            onAlertsChanged = { SchoolAlerts.onAlertsChanged(appContext) },
-            // The same broadcast a sync that changed the data sends: the widget
-            // cannot be called from this module, and it already listens for it.
-            onWidgetSettingsChanged = { DataSyncBroadcast.send(appContext) },
-        )
+        deviceSettingsWithEffects(appContext, preferences)
     }
 
     override val updateRepository: UpdateRepository by lazy {

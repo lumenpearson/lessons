@@ -6,6 +6,23 @@ place without reopening or redoing anything.
 What every batch before the last two added is in [docs/history.md](docs/history.md),
 newest first.
 
+**29 November 2026 — Standalone local calendar and APK flavors.**
+The integrated candidate for [#409](https://github.com/lumenpearson/lessons/issues/409)
+adds local class creation and editing, recurring lessons with week parity,
+bell periods, school-year terms and date-specific day types and notes. The widget
+and notification planner read the same local schedule. Standalone has its own
+application ID and uses Room. The standard build retains its application ID,
+transport choices and signed artifact names.
+
+The complete server reports contain 3,899 passing cases and 17 skips. Ruff
+and mypy passed. The locked console checks passed Ruff and 58 tests. After
+independent review, widget re-arming suspends and only the server app may
+enqueue a sync. The final Android invocation passed all 2,227 JVM cases,
+both assemblies and Detekt. APK metadata and DEX confirm separate identities
+and that the standalone implementation ships only in its own flavor.
+The APKs use development signing. Installed and signed-device checks,
+homework, tasks and diary scenarios remain open.
+
 **29 November 2026 — Android transport 5c and authored local class storage.**
 [#770](https://github.com/lumenpearson/lessons/issues/770) implements foreground
 class watching over the native gRPC binding. The stream belongs to the active
@@ -2705,7 +2722,7 @@ The gates, both halves (`CLAUDE.md` requires running both if you touched both):
 
 ```bash
 cd server  && ruff check app tests scripts migrations   # clean
-cd server  && pytest -q -n auto                          # 3915 tests, ~39 min on Windows
+cd server  && pytest -q -n auto                          # 3916 tests, ~15 min on the last Windows run
 cd server  && python -m mypy                             # clean, 242 modules
 cd android && ./gradlew test                             # 2227 tests across the six modules
 cd android && ./gradlew detekt                           # no findings beyond the module baselines

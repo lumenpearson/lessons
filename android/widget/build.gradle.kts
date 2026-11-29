@@ -67,6 +67,9 @@ tasks.withType<Test>().configureEach {
     inputs.dir(layout.projectDirectory.dir("src/main"))
         .withPropertyName("mainSourcesAsText")
         .withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.file(rootProject.file("core/data/src/main/kotlin/com/lumenpearson/lessons/core/data/di/Graph.kt"))
+        .withPropertyName("backgroundTimetableGraph")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 dependencies {

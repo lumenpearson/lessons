@@ -9,20 +9,33 @@ from uuid import uuid4
 
 from lessons_console.deploy import Refusal
 
-TRANSPORTS = ("rest", "connect")
+TRANSPORTS = ("rest", "connect", "none")
+FLAVORS = ("standard", "standalone")
 VARIANTS = ("debug", "release")
 SIGNING_NAMES = frozenset({"LESSONS_KEYSTORE_FILE", "LESSONS_KEYSTORE_PASSWORD", "LESSONS_KEY_ALIAS", "LESSONS_KEY_PASSWORD"})
 
 
-def selection(transport: str, variant: str) -> None:
+def selection(transport: str, variant: str) -> str:
     if transport not in TRANSPORTS or variant not in VARIANTS:
-        raise Refusal("Select REST or Connect and debug or release; gRPC/streaming await accepted 5c source.")
+        raise Refusal("Select REST, Connect or Standalone and either debug or release.")
+    return "standalone" if transport == "none" else "standard"
+
+
+def metadata_path(flavor: str, variant: str) -> str:
+    return f"android/app/build/outputs/apk/{flavor}/{variant}/output-metadata.json"
 
 
 def snapshot(root: Path, transport: str, variant: str) -> dict[str, str]:
     from lessons_console.device import candidate
-    selection(transport, variant)
-    source = candidate(root, f"android/app/build/outputs/apk/{variant}/output-metadata.json")
+    flavor = selection(transport, variant)
+    source = candidate(root, metadata_path(flavor, variant))
+    application = "com.lumenpearson.lessons"
+    if flavor == "standalone":
+        application += ".standalone"
+    if variant == "debug":
+        application += ".debug"
+    if source.package != application:
+        raise Refusal("The built APK application id does not match the selected flavor and build type.")
     folder = root / "tools/console/.runs/artifacts" / uuid4().hex
     folder.mkdir(parents=True)
     shutil.copyfile(source.apk, folder / source.apk.name)

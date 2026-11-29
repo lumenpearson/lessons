@@ -15,6 +15,7 @@ import com.lumenpearson.lessons.widget.LessonsWidgetReceiver
 import java.time.Clock
 import java.time.LocalDateTime
 import java.time.ZoneId
+import kotlinx.coroutines.CancellationException
 
 /**
  * Arms exactly one alarm at a time, at the moment [TickCadence] says the widget
@@ -47,7 +48,7 @@ object WidgetTickScheduler {
      * Safe to call from anywhere and as often as you like — each call replaces
      * the previous alarm rather than stacking one on top of it.
      */
-    fun reschedule(context: Context) {
+    suspend fun reschedule(context: Context) {
         val appContext = context.applicationContext
 
         // Nothing placed, nothing to wake up for. Every path into here is a
@@ -61,19 +62,19 @@ object WidgetTickScheduler {
             return
         }
 
-        // A blocking read is acceptable here: this runs on a broadcast worker
-        // thread inside goAsync, and it is one indexed Room query.
-        //
+        // Both receivers may re-arm at once. Suspending keeps threads available for the local projection.
         // Bounded, because [plan] asks about exactly two dates — today, and the
         // next day with lessons — and the second of those comes across the
         // bound as `nextSchoolDay`. This runs on every tick of the chain it is
         // itself arming, so it was reading a school year to decide whether the
         // next wake-up is in one minute or in fifteen.
-        val timetable = runCatching {
-            kotlinx.coroutines.runBlocking {
-                Graph.container.timetableRepository.snapshotAroundToday()
-            }
-        }.getOrNull()
+        val timetable = try {
+            Graph.backgroundTimetable(appContext).snapshotAroundToday()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
 
         arm(appContext, plan(timetable))
     }

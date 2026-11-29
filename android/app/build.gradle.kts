@@ -21,6 +21,7 @@ detekt {
     // file ever moves. Named in every module rather than from the root build:
     // cross-configuring subprojects is what this build has always avoided.
     config.setFrom(rootProject.layout.projectDirectory.file("config/detekt/detekt.yml"))
+    source.from("src/standalone/kotlin")
     buildUponDefaultConfig = true
 }
 
@@ -287,6 +288,19 @@ android {
         buildConfigField("String", "LEGAL_BASE_URL", "\"$legalBaseUrl\"")
     }
 
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("standard") {
+            dimension = "distribution"
+        }
+        create("standalone") {
+            dimension = "distribution"
+            applicationIdSuffix = ".standalone"
+            buildConfigField("String", "TRANSPORT", "\"none\"")
+            buildConfigField("boolean", "APP_STREAMING", "false")
+        }
+    }
+
     sourceSets {
         // The terms and the privacy policy the first screen's line opens when
         // the browser is not an answer — offline, no browser, a captive portal.
@@ -428,6 +442,7 @@ tasks.withType<Test>().configureEach {
 }
 
 dependencies {
+    add("standaloneImplementation", project(":core:standalone"))
     implementation(project(":core:model"))
     implementation(project(":core:data"))
     implementation(project(":core:designsystem"))

@@ -1,5 +1,9 @@
 package com.lumenpearson.lessons.core.data.repository
 
+import android.content.Context
+import com.lumenpearson.lessons.core.data.notifications.SchoolAlerts
+import com.lumenpearson.lessons.core.data.sync.DataSyncBroadcast
+
 import com.lumenpearson.lessons.core.data.datastore.LessonsPreferences
 import com.lumenpearson.lessons.core.model.AppLanguage
 import kotlinx.coroutines.CoroutineDispatcher
@@ -66,3 +70,10 @@ internal class SettingsRepositoryImpl(
         if (before.drawnByWidget != after.drawnByWidget) onWidgetSettingsChanged()
     }
 }
+
+internal fun deviceSettingsWithEffects(context: Context, preferences: SettingsStore): SettingsRepository =
+    SettingsRepositoryImpl(
+        preferences = preferences,
+        onAlertsChanged = { SchoolAlerts.onAlertsChanged(context) },
+        onWidgetSettingsChanged = { DataSyncBroadcast.send(context) },
+    )

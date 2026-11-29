@@ -56,8 +56,11 @@ class WidgetTickReceiver : BroadcastReceiver() {
                 // limit — meant no alarm was ever armed again, and with
                 // updatePeriodMillis at 0 nothing else re-arms it. The widget
                 // froze on its last frame until a reboot.
-                WidgetTickScheduler.reschedule(appContext)
-                pendingResult.finish()
+                try {
+                    WidgetTickScheduler.reschedule(appContext)
+                } finally {
+                    pendingResult.finish()
+                }
             }
         }
     }

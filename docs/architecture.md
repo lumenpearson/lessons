@@ -1099,7 +1099,7 @@ with the host.
 
 ## Testing
 
-3915 tests on the server, 2227 on Android; `pytest -q -n auto` and `./gradlew test`, both
+3916 tests on the server, 2227 on Android; `pytest -q -n auto` and `./gradlew test`, both
 offline, both in CI. Android covers `:core:model` 150, `:core:data` 998,
 `:core:designsystem` 205, `:core:standalone` 7,
 `:widget` 130 and `:app` 737 (#325, #777).

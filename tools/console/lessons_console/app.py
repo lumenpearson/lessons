@@ -116,7 +116,7 @@ class Console(App):
         yield Header()
         yield Static(
             "One heavy console job runs at a time, with live logs and a visible queue. "
-            "REST/Connect selected APKs and local owned Host are available. gRPC/streaming await accepted 5c. "
+            "Build standard REST/Connect or a local Standalone APK. gRPC and streaming await accepted 5c. "
             "Local represented gates do not establish complete CI, signed-device or production acceptance.",
             id="boundary",
         )
@@ -134,7 +134,10 @@ class Console(App):
                             yield Button("Android gates", id="batch-android")
                             yield Button("Cancel jobs", id="cancel")
                         with Horizontal():
-                            yield Select([("REST", "rest"), ("Connect", "connect")], value="connect", allow_blank=False, id="apk-transport")
+                            yield Select(
+                                [("REST", "rest"), ("Connect", "connect"), ("Standalone", "none")],
+                                value="connect", allow_blank=False, id="apk-transport",
+                            )
                             yield Select([("Debug", "debug"), ("Release", "release")], value="debug", allow_blank=False, id="apk-variant")
                             yield Button("Build selected APK", id="selected-apk")
                             yield Button("Signing status", id="signing-status-request")

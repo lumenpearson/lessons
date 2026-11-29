@@ -469,12 +469,12 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: app-debug
-          path: android/app/build/outputs/apk/debug/*.apk
+          path: android/app/build/outputs/apk/standard/debug/*.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v7
         with:
           name: app-release-unsigned-key
-          path: android/app/build/outputs/apk/release/*.apk
+          path: android/app/build/outputs/apk/standard/release/*.apk
           if-no-files-found: error
 
       # Static analysis of the Kotlin (#210): detekt over every module's

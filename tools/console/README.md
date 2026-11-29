@@ -60,14 +60,13 @@ permission to start work beside somebody else's build or device session.
 The represented gates do not establish full CI, signed-device or production
 acceptance. Tests never execute Gradle, Buf or adb.
 
-6c adds a separate selected-APK build for REST or Connect and debug or release.
-It assembles only that variant, explicitly overrides both app transport/streaming
-environment flags, and captures the APK, AGP metadata and hashes before releasing
-the heavy queue. Device's Refresh includes those retained snapshots with their
-transport/variant labels, alongside ordinary AGP outputs. Later builds do not
-retarget a selected snapshot. gRPC and app streaming remain unavailable until the
-accepted 5c lifecycle source is integrated; the existence of their build flags is
-not acceptance. The existing CI-equivalent Android gate task is unchanged.
+Build selects a standard REST or Connect APK or a standalone APK with a local
+class. Each selection assembles one debug or release variant with streaming
+disabled. The standard variants receive the chosen transport. Standalone uses
+its own application configuration. Before releasing the heavy queue, Build
+captures the APK, AGP metadata and hashes. Device's Refresh lists those retained
+snapshots alongside ordinary AGP outputs. The CI-equivalent Android gate builds
+both flavors. gRPC and app streaming follow accepted 5c lifecycle verification.
 
 Deploy also has Prepare/Start/Stop Host and backend marker controls. Prepare Host
 is an explicit heavy install of CI's two locks and dev/host-check extras into the
