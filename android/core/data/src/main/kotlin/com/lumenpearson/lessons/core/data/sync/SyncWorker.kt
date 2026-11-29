@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import com.lumenpearson.lessons.core.data.di.BackgroundTimetableOwner
 import com.lumenpearson.lessons.core.data.di.Graph
 import com.lumenpearson.lessons.core.data.diagnostics.ActivityKind
 import com.lumenpearson.lessons.core.data.diagnostics.ActivityLog
@@ -30,7 +31,14 @@ class SyncWorker(
     params: WorkerParameters,
 ) : CoroutineWorker(appContext, params) {
 
-    override suspend fun doWork(): Result {
+    // The local application owns its authored timetable and never refreshes it through the server.
+    override suspend fun doWork(): Result = if (applicationContext is BackgroundTimetableOwner) {
+        Result.success()
+    } else {
+        syncRemoteSchedule()
+    }
+
+    private suspend fun syncRemoteSchedule(): Result {
         // The worker may be the first thing to run after a process restart.
         Graph.ensureInitialized(applicationContext)
         val container = Graph.container

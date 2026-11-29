@@ -3,6 +3,22 @@ package com.lumenpearson.lessons.core.data.di
 import android.content.Context
 import androidx.annotation.VisibleForTesting
 import com.lumenpearson.lessons.core.data.github.GithubProject
+import com.lumenpearson.lessons.core.data.repository.AppSettings
+import com.lumenpearson.lessons.core.data.repository.ShellMode
+import com.lumenpearson.lessons.core.model.Timetable
+import kotlinx.coroutines.flow.first
+
+interface BackgroundTimetableOwner {
+    val backgroundTimetable: BackgroundTimetable
+}
+
+/** Reads safe to reach from a widget or alarm before an Activity opens. */
+class BackgroundTimetable(
+    val snapshotAroundToday: suspend () -> Timetable?,
+    val widgetMode: suspend () -> ShellMode,
+    val settings: suspend () -> AppSettings,
+)
+
 
 /**
  * The process-wide service locator, initialised from `Application.onCreate`.
@@ -66,6 +82,19 @@ object Graph {
             ?: error("The application must implement GraphOwner")
         owner.initializeLessonsGraph()
         check(instance != null) { "GraphOwner did not initialize the graph" }
+    }
+
+    fun backgroundTimetable(context: Context): BackgroundTimetable {
+        val app = context.applicationContext
+        if (app is BackgroundTimetableOwner) return app.backgroundTimetable
+        ensureInitialized(app)
+        val standard = container
+        // The widget asks the mode first. Defer the repository so a phone without a class never opens its cache.
+        return BackgroundTimetable(
+            snapshotAroundToday = { standard.timetableRepository.snapshotAroundToday() },
+            widgetMode = { standard.shellMode.current().mode },
+            settings = { standard.settingsRepository.settings.first() },
+        )
     }
 
     /** @throws IllegalStateException if [init] has not run in this process yet. */

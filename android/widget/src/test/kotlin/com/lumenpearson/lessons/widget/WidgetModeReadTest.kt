@@ -1,14 +1,8 @@
 package com.lumenpearson.lessons.widget
 
 import com.lumenpearson.lessons.core.data.repository.ShellMode
-import com.lumenpearson.lessons.core.data.repository.ShellModeSource
-import com.lumenpearson.lessons.core.data.repository.ShellState
-import com.lumenpearson.lessons.core.data.repository.SyncArming
 import com.lumenpearson.lessons.core.model.SchoolClassInfo
 import com.lumenpearson.lessons.core.model.Timetable
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -30,19 +24,10 @@ class WidgetModeReadTest {
         days = emptyList(),
     )
 
-    private class Shell(private val mode: ShellMode) : ShellModeSource {
-        override val state: Flow<ShellState> = flowOf(ShellState(mode, held = false))
-        override suspend fun current() = ShellState(mode, held = false)
-        override val syncArming: Flow<SyncArming> = emptyFlow()
-        override suspend fun hold() = Unit
-        override suspend fun release() = Unit
-        override suspend fun settleColdStart() = current()
-    }
-
     @Test
     fun `a diary-only phone is drawn as one, and its class cache is never read`() = runBlocking {
         var reads = 0
-        val (mode, read) = readModeAndTimetable(Shell(ShellMode.DIARY)) {
+        val (mode, read) = readModeAndTimetable({ ShellMode.DIARY }) {
             reads += 1
             timetable
         }
@@ -56,7 +41,7 @@ class WidgetModeReadTest {
     fun `every mode is the shell's, and only a class reads its timetable`() = runBlocking {
         for (shell in ShellMode.entries) {
             var reads = 0
-            val (mode, read) = readModeAndTimetable(Shell(shell)) {
+            val (mode, read) = readModeAndTimetable({ shell }) {
                 reads += 1
                 timetable
             }

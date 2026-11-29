@@ -276,7 +276,9 @@ fun SettingsSectionScreen(
             SettingsSection.APPEARANCE -> appearanceRows(state, viewModel, onOpenSection)
             SettingsSection.FEEL -> feelRows(state, viewModel, tabs = mode != ShellMode.DIARY)
             SettingsSection.CONTENT -> contentRows(state, viewModel)
-            SettingsSection.ALERTS -> notificationRows(state, viewModel, onOpenSection)
+            SettingsSection.ALERTS -> notificationRows(state.settings.alerts, viewModel::setAlerts) {
+                onOpenSection(SettingsSection.PERMISSIONS)
+            }
             SettingsSection.SYNC -> syncRows(state, viewModel, classSync = mode != ShellMode.DIARY) {
                 showServerSheet = true
             }

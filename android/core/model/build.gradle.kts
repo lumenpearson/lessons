@@ -76,6 +76,12 @@ kotlin {
     jvmToolchain(21)
 }
 
+sourceSets {
+    test {
+        resources.srcDir(rootProject.layout.projectDirectory.dir("../shared/fixtures"))
+    }
+}
+
 // `StabilityPromiseTest` reads this module's Kotlin as text, and Gradle otherwise
 // hashes only the classes compiled from it, which not every edit changes (#427).
 tasks.withType<Test>().configureEach {
@@ -105,4 +111,5 @@ tasks.withType<Test>().configureEach {
 
 dependencies {
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.serialization.json)
 }

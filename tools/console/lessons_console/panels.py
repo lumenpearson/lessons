@@ -1,7 +1,7 @@
 """Device and deployment surfaces; operations remain in the closed task registry."""
 
 from textual.app import ComposeResult
-from textual.containers import Horizontal, Vertical
+from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.widgets import Button, Input, RichLog, Select, Static
 
 
@@ -24,7 +24,7 @@ class DevicePanel(Vertical):
         yield RichLog(markup=False, highlight=False, wrap=True, id="device-output")
 
 
-class DeployPanel(Vertical):
+class DeployPanel(VerticalScroll):
     def __init__(self, configured: str):
         super().__init__()
         self.configured = configured
@@ -36,4 +36,12 @@ class DeployPanel(Vertical):
             yield Button("Read warmup", id="deploy-warmup")
         yield Static("Production condition: not checked.", id="production-status", markup=False)
         yield Static("Ready for this checkout: not checked.", id="checkout-status", markup=False)
+        with Horizontal():
+            yield Select([("pyvoy", "pyvoy"), ("hypercorn", "hypercorn")], value="pyvoy", allow_blank=False, id="host-backend")
+            yield Button("Prepare Host", id="host-prepare")
+            yield Button("Start Host", id="host-start")
+            yield Button("Stop Host", id="host-stop")
+            yield Button("Host markers", id="host-check")
+        yield Static("Local Host: stopped. This never starts or tests production.", id="host-status", markup=False)
+        yield Static("Host matrix: neither backend checked; both are required.", id="host-check-status", markup=False)
         yield RichLog(markup=False, highlight=False, wrap=True, id="deploy-output")

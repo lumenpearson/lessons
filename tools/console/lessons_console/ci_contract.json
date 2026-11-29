@@ -26,7 +26,7 @@
       },
       {
         "identity": "filter",
-        "run_sha256": "450da37380cc18c05ed66d5cc16a9fabee7fb3430d46f7a54c3ebfe369475c82",
+        "run_sha256": "70f802a7854ac57cd2ea20a1c7e82c2b6caf2610f539c6b0d80398f72a2dbecb",
         "if": "success()",
         "cwd": ".",
         "env": {
@@ -178,7 +178,7 @@
     ]
   },
   "host": {
-    "reason": "Host lifecycle and live gRPC matrix belong to 6c; 6a does not claim complete CI.",
+    "reason": "Represented gates and reviewed setup/artifact steps.",
     "job": {
       "name": "Host (${{ matrix.server }})",
       "needs": "changes",
@@ -265,7 +265,8 @@
         "if": "always()",
         "cwd": "server",
         "env": {},
-        "continue-on-error": false
+        "continue-on-error": false,
+        "reason": "Owned Runner streams the Host output instead of reading CI's background log file."
       }
     ]
   },
@@ -425,7 +426,7 @@
         "action": "actions/upload-artifact@v7",
         "with": {
           "name": "app-debug",
-          "path": "android/app/build/outputs/apk/debug/*.apk",
+          "path": "android/app/build/outputs/apk/standard/debug/*.apk",
           "if-no-files-found": "error"
         },
         "if": "success()",
@@ -438,7 +439,7 @@
         "action": "actions/upload-artifact@v7",
         "with": {
           "name": "app-release-unsigned-key",
-          "path": "android/app/build/outputs/apk/release/*.apk",
+          "path": "android/app/build/outputs/apk/standard/release/*.apk",
           "if-no-files-found": "error"
         },
         "if": "success()",

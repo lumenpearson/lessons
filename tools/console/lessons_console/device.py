@@ -11,6 +11,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
+from lessons_console.artifacts import TRANSPORTS, VARIANTS
 from lessons_console.deploy import Refusal
 from lessons_console.environment import jdk21
 
@@ -58,6 +59,7 @@ class Candidate:
     package: str
     version: int
     digest: str
+    selection: str = ""
 
     def parameters(self) -> dict[str, str]:
         return {"metadata": self.metadata, "package": self.package,
@@ -68,8 +70,10 @@ def candidate(root: Path, relative: str) -> Candidate:
     base = (root / "android/app/build/outputs/apk").resolve()
     supplied = root / relative
     metadata = supplied.resolve()
+    captured = re.fullmatch(r"tools/console/\.runs/artifacts/[0-9a-f]{32}/output-metadata\.json", relative) is not None
+    allowed = metadata.is_relative_to((root / "tools/console/.runs/artifacts").resolve()) if captured else metadata.is_relative_to(base)
     if (Path(relative).is_absolute() or metadata.name != "output-metadata.json"
-            or not metadata.is_relative_to(base) or metadata != Path(os.path.abspath(supplied))):
+            or not allowed or metadata != Path(os.path.abspath(supplied))):
         raise Refusal("Select recognized AGP output metadata inside this checkout.")
     try:
         data = json.loads(metadata.read_text(encoding="utf-8"))
@@ -89,16 +93,24 @@ def candidate(root: Path, relative: str) -> Candidate:
             raise Refusal("AGP APK output is missing or escapes its directory.")
         application = package(data["applicationId"])
         digest = hashlib.sha256(apk.read_bytes()).hexdigest()
+        if captured:
+            receipt = json.loads((metadata.parent / "selection.json").read_text(encoding="utf-8"))
+            if (receipt.get("transport") not in TRANSPORTS or receipt.get("variant") not in VARIANTS
+                    or receipt.get("sha256") != digest or receipt.get("metadata_sha256") != hashlib.sha256(metadata.read_bytes()).hexdigest()):
+                raise Refusal("Selected APK snapshot no longer matches its capture receipt.")
     except (OSError, KeyError, TypeError, ValueError) as error:
         if isinstance(error, Refusal):
             raise
         raise Refusal("Could not read a recognized AGP APK output.") from None
-    return Candidate(metadata.relative_to(root.resolve()).as_posix(), apk, application, version, digest)
+    label = receipt["transport"] + "/" + receipt["variant"] if captured else ""
+    return Candidate(metadata.relative_to(root.resolve()).as_posix(), apk, application, version, digest, label)
 
 
 def candidates(root: Path) -> list[Candidate]:
     result = []
-    for path in sorted((root / "android/app/build/outputs/apk").rglob("output-metadata.json")):
+    paths = list((root / "android/app/build/outputs/apk").rglob("output-metadata.json"))
+    paths.extend((root / "tools/console/.runs/artifacts").glob("*/output-metadata.json"))
+    for path in sorted(paths):
         try:
             result.append(candidate(root, path.relative_to(root).as_posix()))
         except Refusal:

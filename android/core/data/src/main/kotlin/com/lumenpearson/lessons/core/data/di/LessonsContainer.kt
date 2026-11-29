@@ -31,12 +31,15 @@ import com.lumenpearson.lessons.core.data.network.ServerStatusRemote
 import com.lumenpearson.lessons.core.data.notifications.SchoolAlerts
 import com.lumenpearson.lessons.core.data.network.NetworkModule
 import com.lumenpearson.lessons.core.data.repository.BundleTagStore
+import com.lumenpearson.lessons.core.data.repository.ClassChanges
+import com.lumenpearson.lessons.core.data.network.v2.AppTransport
+import com.lumenpearson.lessons.core.data.network.v2.ClassChangeCollector
 import com.lumenpearson.lessons.core.data.datastore.V2BundleTagStore
 import com.lumenpearson.lessons.core.data.repository.SessionRepository
 import com.lumenpearson.lessons.core.data.repository.SessionRepositoryImpl
 import com.lumenpearson.lessons.core.data.repository.ScheduleMembership
 import com.lumenpearson.lessons.core.data.repository.SettingsRepository
-import com.lumenpearson.lessons.core.data.repository.SettingsRepositoryImpl
+import com.lumenpearson.lessons.core.data.repository.deviceSettingsWithEffects
 import com.lumenpearson.lessons.core.data.repository.TimetableRepository
 import com.lumenpearson.lessons.core.data.repository.TimetableRepositoryImpl
 import com.lumenpearson.lessons.core.data.docs.DocsRepositoryImpl
@@ -84,6 +87,7 @@ import okhttp3.OkHttpClient
  */
 interface LessonsContainer {
     val timetableRepository: TimetableRepository
+    val classChanges: ClassChanges get() = ClassChanges.None
     val sessionRepository: SessionRepository
     val settingsRepository: SettingsRepository
     val updateRepository: UpdateRepository
@@ -307,6 +311,16 @@ class DefaultLessonsContainer(
 
     override val timetableRepository: TimetableRepository get() = timetable
 
+    override val classChanges: ClassChanges by lazy {
+        if (!appStreaming || AppTransport.parse(transport) != AppTransport.GRPC) {
+            ClassChanges.None
+        } else {
+            ClassChanges {
+                ClassChangeCollector(apis.watch, { timetable.refresh(it) }).collect(preferences.classOwner)
+            }
+        }
+    }
+
     private val sessionImplementation: SessionRepositoryImpl by lazy {
         SessionRepositoryImpl(
             preferences = preferences,
@@ -333,16 +347,7 @@ class DefaultLessonsContainer(
     override val sessionRepository: SessionRepository get() = sessionImplementation
 
     override val settingsRepository: SettingsRepository by lazy {
-        SettingsRepositoryImpl(
-            preferences = preferences,
-            // `onAlertsChanged` and not `reschedule`: a preference change is
-            // the one moment that also has to answer for what is already on
-            // the shade, and it is the only caller that may — see the KDoc.
-            onAlertsChanged = { SchoolAlerts.onAlertsChanged(appContext) },
-            // The same broadcast a sync that changed the data sends: the widget
-            // cannot be called from this module, and it already listens for it.
-            onWidgetSettingsChanged = { DataSyncBroadcast.send(appContext) },
-        )
+        deviceSettingsWithEffects(appContext, preferences)
     }
 
     override val updateRepository: UpdateRepository by lazy {

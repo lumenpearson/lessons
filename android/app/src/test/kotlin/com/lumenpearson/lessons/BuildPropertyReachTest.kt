@@ -40,7 +40,7 @@ class BuildPropertyReachTest {
         assertTrue(workflow.contains("native_check:"))
         assertTrue(workflow.contains("Native checks require master, release and an expected commit"))
         assertTrue(workflow.contains("Native checks require release signing"))
-        assertTrue(workflow.contains(":app:assembleReleaseAndroidTest"))
+        assertTrue(workflow.contains(":app:assembleStandardReleaseAndroidTest"))
         assertTrue(workflow.contains("-Plessons.nativeCheck=true"))
         val source = File(root, "android/app/src/androidTest/kotlin/com/lumenpearson/lessons/TransportReleaseTest.kt")
         assertTrue("The native harness must be checked in", source.isFile)
@@ -49,7 +49,7 @@ class BuildPropertyReachTest {
     @Test
     fun `the native harness is isolated from the ordinary APK artifact`() {
         assertTrue(workflow.contains("name: lessons-native-check"))
-        assertTrue(workflow.contains("for variant in debug release; do"))
+        assertTrue(workflow.contains("app/build/outputs/apk/standard/\$variant/app-standard-\$variant.apk"))
         assertFalse(workflow.contains("find app/build/outputs/apk -name '*.apk'"))
     }
 

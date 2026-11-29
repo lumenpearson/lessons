@@ -799,15 +799,15 @@ it runs is decided when a phone needs it (the server-v2 design, question 3).
 
 ```bash
 docker build -t lessons-host .          # from the repository's root
-docker run -p 8000:8000 --env-file host.env lessons-host
+docker run -p 127.0.0.1:8000:8000 --env-file host.env lessons-host
 ```
 
 - **The image is the root `Dockerfile`**, not `server/Dockerfile`, which is option 2's. It
   installs Vercel's lock and the host's (`server/requirements-host.txt`, compiled against
   it), then the package without its floors, and runs `python -m app.host` as a user of its
-  own. Nothing here has built it: there is no Docker where this project is developed. CI's
-  «Host» job installs the same two locks and starts the same command on every change to the
-  server.
+  own. The image was built manually at `261450e` for
+  [#396](https://github.com/lumenpearson/lessons/pull/396). CI's «Host» job installs
+  the same two locks and starts the same command on every change to the server.
 - **It says it is a deployment.** The image sets `LESSONS_TARGET=host`, and with it the server
   refuses to start without what option 1's table asks for, exactly as on Vercel — the
   database, `BOT_TOKEN`, `WEBHOOK_SECRET` and `RUN_BOT=false` among them («What is missing is
@@ -849,6 +849,145 @@ requirements-host.txt`, which resolves for Windows as well as Linux, then `pytho
 app.host`, on the local defaults and SQLite, without the marker — `--server hypercorn` is the
 fallback the 5 October spike proved beside pyvoy. A host on the local defaults streams only
 when `LESSONS_STREAMING=true`.
+
+### A single host on Selectel or RUVDS
+
+Use a Linux VPS in Russia with one public address and a DNS name. In Selectel,
+assign a public IP to the cloud server and enable port filtering on its server
+interface. In RUVDS, select the SSH key when creating the VPS and use the address
+shown under «Мои сервера». At the provider or host firewall, allow incoming TCP
+80 and 443 and restrict SSH to the operator's source addresses. Add an `A` record
+for the public IPv4 address. Add an `AAAA` record only after confirming that
+public IPv6 reaches the same server. Install Docker Engine, the Compose plugin
+and Caddy as a system service using their package instructions.
+[Selectel server](https://docs.selectel.ru/en/cloud-servers/create/create-server/),
+[Selectel filtering](https://docs.selectel.ru/cloud-servers/security-groups/about/about-security-groups/),
+[RUVDS SSH keys](https://ruvds.com/ru/helpcenter/dobavlenie-ssh-klyucha-cherez-lichnyi-kabinet/),
+[Docker Compose](https://docs.docker.com/compose/install/linux/),
+[Caddy installation](https://caddyserver.com/docs/install).
+
+Keep operator files in `/etc/lessons`, readable only by the operator. Create
+`database.env` with `POSTGRES_DB=lessons`, `POSTGRES_USER=lessons` and
+`POSTGRES_PASSWORD` generated from 32 random bytes encoded as hex. Hex needs
+no Compose quoting or URL escaping. In `migration.env` and `host.env`, set the
+same `DATABASE_URL=postgresql+asyncpg://lessons:<password>@db:5432/lessons`.
+Set the host's remaining values from
+[Secrets](#secrets), with `RUN_BOT=false`, `TRUSTED_PROXY_HOPS=1`,
+`PUBLIC_BASE_URL=https://lessons.example.org` and `LESSONS_STREAMING=true`.
+Give a trial deployment its own bot, cron secret and database. Leave diary
+egress unset for direct reads from that VPS. Scenario 3's phone relay remains
+unavailable until [#408](https://github.com/lumenpearson/lessons/issues/408) ships.
+
+Put this in `/etc/lessons/compose.yaml`. The persistent database stays on the
+private Compose network. The host binds loopback so only the local TLS proxy
+can make external requests to it. This uses the same PostgreSQL major version
+and migration container as option 2.
+
+```yaml
+services:
+  db:
+    image: postgres:16-alpine
+    env_file: database.env
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "lessons", "-d", "lessons"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+  host:
+    image: lessons-host:${LESSONS_SHA:?choose the approved master commit}
+    build:
+      context: ${LESSONS_SOURCE:?use a clean checkout at LESSONS_SHA}
+      labels:
+        org.opencontainers.image.revision: ${LESSONS_SHA:?choose the approved master commit}
+    env_file: host.env
+    ports:
+      - "127.0.0.1:8000:8000"
+    restart: unless-stopped
+  migrate:
+    image: lessons-migrate:${LESSONS_SHA:?choose the approved master commit}
+    build:
+      context: ${LESSONS_SOURCE:?use a clean checkout at LESSONS_SHA}/server
+    env_file: migration.env
+    command: ["alembic", "upgrade", "head"]
+volumes:
+  pgdata:
+```
+
+At `/etc/caddy/Caddyfile`, substitute the real public DNS name. Caddy uses the
+public name for automatic HTTPS and passes HTTP/2 to Lessons over the
+loopback connection. Verify the configuration with
+`sudo caddy validate --config /etc/caddy/Caddyfile` before reloading
+`sudo systemctl reload caddy`.
+[Automatic HTTPS](https://caddyserver.com/docs/automatic-https),
+[HTTP/2 upstream configuration](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy).
+
+```caddyfile
+lessons.example.org {
+    reverse_proxy h2c://127.0.0.1:8000
+}
+```
+
+Take versions from the same reviewed `dev` → `master` promotion and completed
+master CI as the main release. Set `LESSONS_SHA` to that full Git SHA and
+`LESSONS_SOURCE` to an absolute path to a dedicated checkout. Record the source
+SHA and image ID. The migration uses the same checkout and should follow the
+[existing migration order](#a-migration-goes-before-the-deploy-not-after).
+Take and verify a private database backup before a migration against an
+existing database. The commands below assume a fresh database or a migration
+safe to apply before starting the new image. Use the approved rollout order
+for any revision that requires the old writer to stop first.
+
+```bash
+set -eu
+test "$(git -C "$LESSONS_SOURCE" rev-parse HEAD)" = "$LESSONS_SHA"
+test -z "$(git -C "$LESSONS_SOURCE" status --porcelain)"
+export LESSONS_SHA LESSONS_SOURCE
+
+dc() { docker compose -p lessons-host -f /etc/lessons/compose.yaml "$@"; }
+dc config --quiet
+dc up -d --wait db
+dc build host migrate
+docker image inspect \
+  --format '{{.Id}} {{index .Config.Labels "org.opencontainers.image.revision"}}' \
+  "lessons-host:$LESSONS_SHA"
+dc run --rm --no-deps migrate
+dc run --rm --no-deps migrate alembic current
+dc up -d --no-deps --no-build host
+```
+
+Compare the Alembic revision against the approved checkout. From outside the
+VPS, check the certificate, `/api/v1/health` and `/api/v1/warmup` over HTTPS.
+Require `"status": "ok"`, the exact approved schema and `"v2": true` from
+warmup. A schema mismatch can return HTTP 200.
+Exercise the anonymous `lessons.v2.DiaryService/GetDiaryCapabilities` call with
+a native gRPC client using the checked-in contract. Its success establishes
+HTTP/2 and trailers through Caddy. Use a test class and a compatible APK for
+`WatchClass`. Public health, a database round trip and an installed stream are
+separate checks.
+
+Once the trial host passes, register its `/api/v1/telegram/webhook` with
+`setWebhook`, using the exact public URL and the configured `secret_token`.
+Confirm the URL with `getWebhookInfo` and verify delivery with a message to
+the test bot. Point the [external cron](#the-external-cron) at the host's
+`/api/v1/cron/tick` with its `X-Cron-Secret` header and confirm a scheduled tick.
+
+For a production cutover, verify that the new host uses the canonical database
+or a verified restore taken after stopping the old writers. Confirm the
+installed APKs can reach the new host at their configured origin, or complete
+the approved client migration first. Move the webhook and cron in the same
+window, then confirm that the old API, bot and fallback tick can no longer write.
+Keep queued Telegram updates by setting `drop_pending_updates=false` when
+calling `setWebhook`. The example under
+[Registering the webhook](#registering-the-webhook) drops queued updates for a
+disposable setup. Leave one active consumer and one scheduler. Retain the
+previous app image and its source SHA. Restore that app version only after
+confirming its schema compatibility.
+
+This is a deployment recipe. A live Selectel or RUVDS run, public TLS, webhook,
+scheduled tick and installed stream still need observations for #407.
 
 ## The files Vercel needs
 

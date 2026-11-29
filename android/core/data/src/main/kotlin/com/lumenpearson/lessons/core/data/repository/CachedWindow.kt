@@ -20,7 +20,7 @@ import java.time.temporal.TemporalAdjusters
  * not a detail to be tidied later — see `TimetableRepository.snapshotAroundToday`
  * for what a bounded reading of a timetable is allowed to be asked.
  */
-internal object CachedWindow {
+object CachedWindow {
 
     /**
      * How far ahead the bound reaches, in days.

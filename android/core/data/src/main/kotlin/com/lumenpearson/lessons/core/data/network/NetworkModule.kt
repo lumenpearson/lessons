@@ -13,6 +13,8 @@ import com.lumenpearson.lessons.core.data.network.v2.DiaryRemote
 import com.lumenpearson.lessons.core.data.network.v2.DirectoryRemote
 import com.lumenpearson.lessons.core.data.network.v2.ScheduleRemote
 import com.lumenpearson.lessons.core.data.network.v2.V2Remotes
+import com.lumenpearson.lessons.core.data.network.v2.ClassWatchRemote
+import com.lumenpearson.lessons.core.data.network.v2.GrpcClassWatchRemote
 import java.time.Clock
 import java.util.concurrent.TimeUnit
 import kotlinx.serialization.json.Json
@@ -134,6 +136,7 @@ internal object NetworkModule {
             join = remotes.join,
             schedule = remotes.schedule,
             me = remotes.me,
+            watch = GrpcClassWatchRemote(client, cleartext),
         )
     }
 
@@ -153,5 +156,6 @@ internal object NetworkModule {
         val join: JoinRemote,
         val schedule: ScheduleRemote,
         val me: MeRemote,
+        val watch: ClassWatchRemote,
     )
 }
