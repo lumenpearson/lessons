@@ -6,6 +6,21 @@ place without reopening or redoing anything.
 What every batch before the last two added is in [docs/history.md](docs/history.md),
 newest first.
 
+**29 November 2026 — VPS host and diary relay scenarios.**
+The [VPS recipe](docs/deploy.md#a-single-host-on-selectel-or-ruvds) covers
+one host, private PostgreSQL, HTTP/2 through Caddy, migration, webhook and
+external cron. It keeps the reviewed master source as the release input
+and preserves the canonical database and queued bot updates at cutover.
+Docker Compose parsed the example without a daemon, and all three
+repository checks that read the deployment guide passed. A trial on
+Selectel or RUVDS remains open under [#407](https://github.com/lumenpearson/lessons/issues/407).
+
+The [reviewed relay plan](docs/specs/2026-11-28-diary-relay-plan.md) scopes
+[#408](https://github.com/lumenpearson/lessons/issues/408) to a verified
+phone enrolment and a Petersburg marks read. The first implementation needs
+redacted examples establishing the raw pupil and page/window contract.
+Provider and deployment acceptance are pending.
+
 **29 November 2026 — Homework in the standalone calendar.**
 The selected day offers a local assignment form. The Room 1→2 migration retains
 authored classes and schedules. Assignments use a stable ID, and a subject has
