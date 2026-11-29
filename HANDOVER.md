@@ -6,6 +6,20 @@ place without reopening or redoing anything.
 What every batch before the last two added is in [docs/history.md](docs/history.md),
 newest first.
 
+**30 November 2026 — Operator guide and peer snapshot design.**
+
+The [operator guide](docs/operator-152-fz.md) records the deployment decisions
+and statutory references for #437. It covers notifications, vendor terms,
+data location, requests from families and Vercel capacity.
+
+The [peer snapshot design](docs/specs/2026-11-30-peer-snapshots-design.md)
+records the owner's scope and epoch decisions from #441 and the experimental
+Deploy presentation from #443. Approved readers verify signed manifests and
+fall back to their verified cache. Seeder-only devices store ciphertext.
+The primary keeps sole write authority. These changes deliver the documented
+decisions. The deployment legal templates, device approval and any peer-mode
+implementation retain their own tracking.
+
 **30 November 2026 — Maintenance and compatibility checks.**
 
 Event, homework and access changes finish promptly after commit when Telegram
