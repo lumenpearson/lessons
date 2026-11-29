@@ -6,6 +6,33 @@ place without reopening or redoing anything.
 What every batch before the last two added is in [docs/history.md](docs/history.md),
 newest first.
 
+**29 November 2026 — Android transport 5c and authored local class storage.**
+[#770](https://github.com/lumenpearson/lessons/issues/770) implements foreground
+class watching over the native gRPC binding. The stream belongs to the active
+device and class. Foreground exit or ownership loss cancels it, heartbeat
+revisions are idempotent, and a new revision refreshes the owning schedule.
+The focused checks exercised actual HTTP/2, cancellation, reconnect and stale
+schedule ownership.
+
+[#777](https://github.com/lumenpearson/lessons/issues/777) adds versioned,
+revision-checked Room storage for authored local classes. The schema is exported
+and Room tests exercised reopen, rollback, stale writes and a missing migration.
+Five shared fixtures matched between the Python resolver and Kotlin projection.
+The app flavor, editors and console selection for [#409](https://github.com/lumenpearson/lessons/issues/409)
+are in a separate working draft.
+
+The combined 5c and Room source passed independent review. The complete local
+checks use Console 6c head `32540955` as their base. The server suite reported 3,898 passing and 17
+skipped, with Ruff and mypy clean. The Windows child process used Git Bash after
+an earlier full run selected the WSL launcher and failed 21 shell workflow
+cases. All 21 passed in the focused replay and in the corrective full suite.
+The Android invocation completed 2,227 unique JVM cases across six modules, both
+debug and release assemblies, and Detekt. Counts come from the completed reports.
+
+Publication follows the Console predecessor through dev and master. The local
+assembly used development signing. Signed-device proof, an installed Home/reopen
+run, a real streaming host, production and Project acceptance remain open.
+
 **26 November 2026 — Console 6b (#776): Device and Deploy implemented; delivery in progress.**
 The [approved console design](docs/specs/2026-10-05-build-console-design.md) and
 [6b plan](docs/specs/2026-11-26-build-console-6b-plan.md) govern this separate batch.
@@ -2678,10 +2705,10 @@ The gates, both halves (`CLAUDE.md` requires running both if you touched both):
 
 ```bash
 cd server  && ruff check app tests scripts migrations   # clean
-cd server  && pytest -q -n auto                          # 3910 tests, ~38 min on Windows
+cd server  && pytest -q -n auto                          # 3915 tests, ~39 min on Windows
 cd server  && python -m mypy                             # clean, 242 modules
-cd android && ./gradlew test                             # 2202 tests across the five modules
-cd android && ./gradlew detekt                           # nothing beyond the five baselines
+cd android && ./gradlew test                             # 2227 tests across the six modules
+cd android && ./gradlew detekt                           # no findings beyond the module baselines
 cd android && ./gradlew assembleDebug assembleRelease    # both assembles
 ```
 

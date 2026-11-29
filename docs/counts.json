@@ -2,12 +2,13 @@
   "android": {
     "modules": {
       ":app": 737,
-      ":core:data": 985,
+      ":core:data": 998,
       ":core:designsystem": 205,
-      ":core:model": 145,
+      ":core:model": 150,
+      ":core:standalone": 7,
       ":widget": 130
     },
-    "total": 2202
+    "total": 2227
   },
-  "server": 3910
+  "server": 3915
 }

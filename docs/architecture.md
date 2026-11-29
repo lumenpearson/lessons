@@ -5,7 +5,7 @@ Three deliverables, one repository:
 ```
 lessons/
 ├── server/     FastAPI client API + aiogram admin bot, one process, one database
-├── android/    Kotlin / Compose app, five Gradle modules
+├── android/    Kotlin / Compose app and standalone storage library
 └── docs/
 ```
 
@@ -256,13 +256,14 @@ offers, and every "what is today" decision on both sides goes through it —
 
 ## The Android app
 
-Five Gradle modules, split along the lines that actually pay for themselves:
+The app's five Gradle modules and the standalone storage library:
 
 ```
 :core:model          pure JVM Kotlin — domain types + the state engine
 :core:designsystem   theme + Compose components
 :core:data           Room (two databases), Retrofit, repositories, sync,
                      and the one client that talks to a diary directly
+:core:standalone     authored local classes in Room and timetable projections
 :widget              Glance home-screen widget
 :app                 screens, navigation, ViewModels, the first run
 ```
@@ -274,6 +275,18 @@ and source/build invariants.
 
 The widget module exists so the home-screen widget can reach the cached timetable
 without dragging the app's entire UI graph into its process.
+
+### Authored local class
+
+The standalone library stores a class under a stable UUID in its own
+`standalone-class.db`. A local edit checks the expected revision in the same Room
+transaction that writes the class and its child rows. Readers project one committed
+revision with the pure Kotlin resolver and the authored school time zone. Python and
+Kotlin use the same schedule fixtures.
+
+The application does not yet link the standalone library. Scenario 5 also requires
+local onboarding, editing and app/widget composition. Scenario 6 additionally requires
+the diary and proxy work.
 
 ### Data flow
 
@@ -302,6 +315,23 @@ both generations. The remaining server metadata read has a small plain-HTTP
 `ServerStatusRemote`; GitHub and upstream school traffic keep their own clients.
 The retained v1 interfaces serve compatibility fixtures rather than a runtime
 fallback. The server continues answering v1 for APKs already installed.
+
+The optional gRPC WatchClass stream belongs to the started class home. One
+preferences emission supplies its initiating server, class and bearer; owner
+replacement cancels the old subscription. Its derived OkHttp client retains
+the shared pool, dispatcher and policy/signing interceptors but removes the
+unary read/call deadlines. New opaque revisions ask the owned timetable refresh
+to apply data; a failed refresh retries before acknowledging that revision.
+Equal heartbeats do nothing. Clean completion never reconnects; transient IO
+uses cancellable backoff, while terminal refusals stop that subscription without
+deleting data. Cleanup cancels both the SDK response channel and HTTP receive
+side, including when refresh has stopped consuming revisions. No Application,
+worker or widget starts a watch. Native/live-host acceptance remains separate.
+
+The pure Kotlin resolver projects authored inputs into the same SchoolDay model.
+A shared fixture corpus is read by the Kotlin and Python tests. The Room library
+stores the authored inputs. The standalone design and plan cover the remaining
+app composition, local editors and build flavor.
 
 Management audit pagination carries the server's opaque next token; the screen
 keeps successful page history and row positions without inventing a total or
@@ -1069,9 +1099,10 @@ with the host.
 
 ## Testing
 
-3910 tests on the server, 2202 on Android; `pytest -q -n auto` and `./gradlew test`, both
-offline, both in CI. On Android that is `:core:model` 145, `:core:data` 985,
-`:core:designsystem` 205, `:widget` 130, `:app` 737 (#325).
+3915 tests on the server, 2227 on Android; `pytest -q -n auto` and `./gradlew test`, both
+offline, both in CI. Android covers `:core:model` 150, `:core:data` 998,
+`:core:designsystem` 205, `:core:standalone` 7,
+`:widget` 130 and `:app` 737 (#325, #777).
 
 The table below is the load-bearing part of that rather than the whole of it:
 

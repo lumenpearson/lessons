@@ -9,6 +9,7 @@ import com.lumenpearson.lessons.core.data.di.Graph
 import com.lumenpearson.lessons.core.data.repository.SettingsRepository
 import com.lumenpearson.lessons.core.data.repository.SyncResult
 import com.lumenpearson.lessons.core.data.repository.TimetableRepository
+import com.lumenpearson.lessons.core.data.repository.ClassChanges
 import com.lumenpearson.lessons.core.model.DayFilter
 import com.lumenpearson.lessons.core.model.DayMode
 import com.lumenpearson.lessons.core.model.DayOrder
@@ -220,7 +221,10 @@ private data class CalendarFocus(
 class WeekViewModel(
     private val timetableRepository: TimetableRepository,
     private val settingsRepository: SettingsRepository,
+    private val classChanges: ClassChanges = ClassChanges.None,
 ) : ViewModel() {
+
+    suspend fun observeClassChanges() = classChanges.collect()
 
     private val view = MutableStateFlow(ScheduleView.WEEK)
 
@@ -553,6 +557,7 @@ class WeekViewModel(
                 WeekViewModel(
                     timetableRepository = Graph.container.timetableRepository,
                     settingsRepository = Graph.container.settingsRepository,
+                    classChanges = Graph.container.classChanges,
                 )
             }
         }

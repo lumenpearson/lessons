@@ -218,9 +218,15 @@ This source capability does not by itself prove signed-device or family acceptan
 
 `-Plessons.streaming=true`, or `LESSONS_APP_STREAMING=true`, is accepted only
 with `grpc`; an invalid transport, boolean or combination fails configuration.
-The host's `LESSONS_STREAMING` never selects app streaming. Stage 5a accepts
-and carries the app flag, but host streaming acceptance and WatchClass belong
-to stage 5c.
+The host's `LESSONS_STREAMING` never selects app streaming. With this flag,
+stage 5c collects WatchClass only while the class home is started. A changed
+revision refreshes the existing schedule cache; equal heartbeats do not.
+Stopping the home or changing its server/class/token cancels the subscription.
+A clean server end stays ended until another foreground/owner lifetime; a
+transient connection or refresh failure uses bounded cancellable backoff.
+Neither the widget nor a background worker starts a watch. Local cleartext
+HTTP/2 uses prior knowledge; release cleartext policy still applies. A production
+TLS gRPC host, signed-device stream and family rollout need separate evidence.
 
 The Application passes those constants and `BuildConfig.VERSION_CODE` to the
 process graph, including when a worker initializes it first. The shared server

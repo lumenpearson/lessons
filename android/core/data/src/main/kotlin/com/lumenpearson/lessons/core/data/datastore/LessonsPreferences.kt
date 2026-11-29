@@ -143,6 +143,13 @@ internal class LessonsPreferences(
     /** The class being shown, or `null` when this device is in none. */
     val session: Flow<Session?> = opened.map { it.openActiveMembership(vault) }.distinctUntilChanged()
 
+    internal val classOwner: Flow<ClassActionOwner?> = opened.map { current ->
+        val credentials = current.requestCredentials()
+        current.openActiveMembership(vault)?.let { member ->
+            ClassActionOwner(member.classId, credentials.baseUrl, member.token)
+        }
+    }.distinctUntilChanged()
+
     /** Every class this device has joined, in the order they were joined. */
     val sessions: Flow<List<Session>> = opened.map { it.openMemberships(vault) }.distinctUntilChanged()
 

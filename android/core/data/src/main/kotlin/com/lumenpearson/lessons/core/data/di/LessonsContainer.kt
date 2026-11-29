@@ -31,6 +31,9 @@ import com.lumenpearson.lessons.core.data.network.ServerStatusRemote
 import com.lumenpearson.lessons.core.data.notifications.SchoolAlerts
 import com.lumenpearson.lessons.core.data.network.NetworkModule
 import com.lumenpearson.lessons.core.data.repository.BundleTagStore
+import com.lumenpearson.lessons.core.data.repository.ClassChanges
+import com.lumenpearson.lessons.core.data.network.v2.AppTransport
+import com.lumenpearson.lessons.core.data.network.v2.ClassChangeCollector
 import com.lumenpearson.lessons.core.data.datastore.V2BundleTagStore
 import com.lumenpearson.lessons.core.data.repository.SessionRepository
 import com.lumenpearson.lessons.core.data.repository.SessionRepositoryImpl
@@ -84,6 +87,7 @@ import okhttp3.OkHttpClient
  */
 interface LessonsContainer {
     val timetableRepository: TimetableRepository
+    val classChanges: ClassChanges get() = ClassChanges.None
     val sessionRepository: SessionRepository
     val settingsRepository: SettingsRepository
     val updateRepository: UpdateRepository
@@ -306,6 +310,16 @@ class DefaultLessonsContainer(
     }
 
     override val timetableRepository: TimetableRepository get() = timetable
+
+    override val classChanges: ClassChanges by lazy {
+        if (!appStreaming || AppTransport.parse(transport) != AppTransport.GRPC) {
+            ClassChanges.None
+        } else {
+            ClassChanges {
+                ClassChangeCollector(apis.watch, { timetable.refresh(it) }).collect(preferences.classOwner)
+            }
+        }
+    }
 
     private val sessionImplementation: SessionRepositoryImpl by lazy {
         SessionRepositoryImpl(

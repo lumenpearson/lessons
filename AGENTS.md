@@ -7,7 +7,7 @@ minimum, not a second copy: **`CLAUDE.md` at the root is the source of truth**, 
 ## What this repository is
 
 «Дневник» (`lessons`): a school diary for Russian schools. Three deliverables in one tree —
-an Android app with a resizable home-screen widget (`android/`, five Gradle modules), a
+an Android app with a resizable home-screen widget (`android/`, six Gradle modules), a
 FastAPI client API with an aiogram bot in the same process (`server/`), and a thin Vercel entry
 point (`api/`). Documentation is `docs/`, indexed by `docs/README.md`. There is no npm and no
 web frontend.

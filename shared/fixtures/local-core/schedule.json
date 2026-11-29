@@ -1,0 +1,628 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "name": "template_subject_fallback_and_missing_bell",
+      "input": {
+        "template": [
+          {
+            "weekday": 1,
+            "index": 1,
+            "subject": "Mathematics",
+            "parity": "any",
+            "room": "101",
+            "teacher": null
+          },
+          {
+            "weekday": 1,
+            "index": 2,
+            "subject": "No bell",
+            "parity": "any",
+            "room": null,
+            "teacher": null
+          }
+        ],
+        "bells": {
+          "1": [
+            {
+              "index": 1,
+              "starts_at": "09:00:00",
+              "ends_at": "09:45:00"
+            }
+          ]
+        },
+        "default_bell_schedule_id": 1,
+        "subjects": [
+          {
+            "name": "Mathematics",
+            "teacher": "Ada",
+            "color": "#112233"
+          }
+        ],
+        "terms": {},
+        "day_edits": [],
+        "lesson_edits": [],
+        "holidays": []
+      },
+      "resolve": {
+        "start": "2026-10-12",
+        "days": 1
+      },
+      "expected_days": [
+        {
+          "date": "2026-10-12",
+          "weekday": 1,
+          "kind": "normal",
+          "lessons": [
+            {
+              "index": 1,
+              "subject": "Mathematics",
+              "starts_at": "09:00:00",
+              "ends_at": "09:45:00",
+              "room": "101",
+              "teacher": "Ada",
+              "color": "#112233",
+              "is_replaced": false,
+              "is_cancelled": false,
+              "note": null
+            }
+          ],
+          "events": [],
+          "homework": [],
+          "note": null,
+          "holiday": null,
+          "off_reason": null
+        }
+      ],
+      "next_queries": []
+    },
+    {
+      "name": "shortened_bells_cancel_replace_and_add",
+      "input": {
+        "template": [
+          {
+            "weekday": 2,
+            "index": 1,
+            "subject": "Mathematics",
+            "parity": "any",
+            "room": "101",
+            "teacher": "Cell teacher"
+          },
+          {
+            "weekday": 2,
+            "index": 2,
+            "subject": "Physics",
+            "parity": "any",
+            "room": "202",
+            "teacher": "Physics teacher"
+          }
+        ],
+        "bells": {
+          "1": [
+            {
+              "index": 1,
+              "starts_at": "09:00:00",
+              "ends_at": "09:45:00"
+            },
+            {
+              "index": 2,
+              "starts_at": "10:00:00",
+              "ends_at": "10:45:00"
+            },
+            {
+              "index": 3,
+              "starts_at": "11:00:00",
+              "ends_at": "11:45:00"
+            }
+          ],
+          "2": [
+            {
+              "index": 1,
+              "starts_at": "08:00:00",
+              "ends_at": "08:30:00"
+            },
+            {
+              "index": 2,
+              "starts_at": "08:40:00",
+              "ends_at": "09:10:00"
+            },
+            {
+              "index": 3,
+              "starts_at": "09:20:00",
+              "ends_at": "09:50:00"
+            }
+          ]
+        },
+        "default_bell_schedule_id": 1,
+        "subjects": [
+          {
+            "name": "Mathematics",
+            "teacher": "Dictionary teacher",
+            "color": "#112233"
+          },
+          {
+            "name": "History",
+            "teacher": "Historian",
+            "color": "#445566"
+          }
+        ],
+        "terms": {},
+        "day_edits": [
+          {
+            "date": "2026-10-13",
+            "kind": "shortened",
+            "bell_schedule_id": 2,
+            "note": "Short day"
+          }
+        ],
+        "lesson_edits": [
+          {
+            "date": "2026-10-13",
+            "index": 1,
+            "action": "cancel",
+            "subject": null,
+            "room": null,
+            "teacher": null,
+            "note": "Cancelled"
+          },
+          {
+            "date": "2026-10-13",
+            "index": 2,
+            "action": "replace",
+            "subject": "History",
+            "room": null,
+            "teacher": null,
+            "note": "Replacement"
+          },
+          {
+            "date": "2026-10-13",
+            "index": 3,
+            "action": "add",
+            "subject": "Chemistry",
+            "room": "Lab",
+            "teacher": "Guest",
+            "note": null
+          }
+        ],
+        "holidays": []
+      },
+      "resolve": {
+        "start": "2026-10-13",
+        "days": 1
+      },
+      "expected_days": [
+        {
+          "date": "2026-10-13",
+          "weekday": 2,
+          "kind": "shortened",
+          "lessons": [
+            {
+              "index": 1,
+              "subject": "Mathematics",
+              "starts_at": "08:00:00",
+              "ends_at": "08:30:00",
+              "room": "101",
+              "teacher": "Cell teacher",
+              "color": "#112233",
+              "is_replaced": false,
+              "is_cancelled": true,
+              "note": "Cancelled"
+            },
+            {
+              "index": 2,
+              "subject": "History",
+              "starts_at": "08:40:00",
+              "ends_at": "09:10:00",
+              "room": null,
+              "teacher": "Historian",
+              "color": "#445566",
+              "is_replaced": true,
+              "is_cancelled": false,
+              "note": "Replacement"
+            },
+            {
+              "index": 3,
+              "subject": "Chemistry",
+              "starts_at": "09:20:00",
+              "ends_at": "09:50:00",
+              "room": "Lab",
+              "teacher": "Guest",
+              "color": null,
+              "is_replaced": true,
+              "is_cancelled": false,
+              "note": null
+            }
+          ],
+          "events": [],
+          "homework": [],
+          "note": "Short day",
+          "holiday": null,
+          "off_reason": null
+        }
+      ],
+      "next_queries": []
+    },
+    {
+      "name": "parity_after_53_week_year_and_holiday_lookahead",
+      "input": {
+        "template": [
+          {
+            "weekday": 1,
+            "index": 1,
+            "subject": "Odd mathematics",
+            "parity": "odd",
+            "room": null,
+            "teacher": null
+          },
+          {
+            "weekday": 1,
+            "index": 1,
+            "subject": "Even mathematics",
+            "parity": "even",
+            "room": null,
+            "teacher": null
+          }
+        ],
+        "bells": {
+          "1": [
+            {
+              "index": 1,
+              "starts_at": "09:00:00",
+              "ends_at": "09:45:00"
+            }
+          ]
+        },
+        "default_bell_schedule_id": 1,
+        "subjects": [],
+        "terms": {},
+        "day_edits": [],
+        "lesson_edits": [],
+        "holidays": [
+          {
+            "month": 1,
+            "day": 4,
+            "code": "ru_new_year",
+            "title": "Новогодние каникулы",
+            "stops_lessons": true
+          }
+        ]
+      },
+      "resolve": {
+        "start": "2027-01-11",
+        "days": 1
+      },
+      "expected_days": [
+        {
+          "date": "2027-01-11",
+          "weekday": 1,
+          "kind": "normal",
+          "lessons": [
+            {
+              "index": 1,
+              "subject": "Odd mathematics",
+              "starts_at": "09:00:00",
+              "ends_at": "09:45:00",
+              "room": null,
+              "teacher": null,
+              "color": null,
+              "is_replaced": false,
+              "is_cancelled": false,
+              "note": null
+            }
+          ],
+          "events": [],
+          "homework": [],
+          "note": null,
+          "holiday": null,
+          "off_reason": null
+        }
+      ],
+      "next_queries": [
+        {
+          "after": "2026-12-28",
+          "expected": {
+            "date": "2027-01-11",
+            "weekday": 1,
+            "kind": "normal",
+            "lessons": [
+              {
+                "index": 1,
+                "subject": "Odd mathematics",
+                "starts_at": "09:00:00",
+                "ends_at": "09:45:00",
+                "room": null,
+                "teacher": null,
+                "color": null,
+                "is_replaced": false,
+                "is_cancelled": false,
+                "note": null
+              }
+            ],
+            "events": [],
+            "homework": [],
+            "note": null,
+            "holiday": null,
+            "off_reason": null
+          }
+        }
+      ]
+    },
+    {
+      "name": "term_gap_preserves_day_edit_and_precedes_public_holiday",
+      "input": {
+        "template": [
+          {
+            "weekday": 1,
+            "index": 1,
+            "subject": "Mathematics",
+            "parity": "any",
+            "room": null,
+            "teacher": null
+          },
+          {
+            "weekday": 2,
+            "index": 1,
+            "subject": "Mathematics",
+            "parity": "any",
+            "room": null,
+            "teacher": null
+          },
+          {
+            "weekday": 3,
+            "index": 1,
+            "subject": "Mathematics",
+            "parity": "any",
+            "room": null,
+            "teacher": null
+          }
+        ],
+        "bells": {
+          "1": [
+            {
+              "index": 1,
+              "starts_at": "09:00:00",
+              "ends_at": "09:45:00"
+            }
+          ]
+        },
+        "default_bell_schedule_id": 1,
+        "subjects": [],
+        "terms": {
+          "2026": [
+            {
+              "index": 1,
+              "kind": "quarter",
+              "starts_on": "2026-09-01",
+              "ends_on": "2026-10-31"
+            },
+            {
+              "index": 2,
+              "kind": "quarter",
+              "starts_on": "2026-11-05",
+              "ends_on": "2027-05-31"
+            }
+          ]
+        },
+        "day_edits": [
+          {
+            "date": "2026-11-02",
+            "kind": "remote",
+            "bell_schedule_id": null,
+            "note": "Keep this note"
+          }
+        ],
+        "lesson_edits": [],
+        "holidays": [
+          {
+            "month": 11,
+            "day": 4,
+            "code": "ru_unity",
+            "title": "День народного единства",
+            "stops_lessons": true
+          }
+        ]
+      },
+      "resolve": {
+        "start": "2026-11-02",
+        "days": 3
+      },
+      "expected_days": [
+        {
+          "date": "2026-11-02",
+          "weekday": 1,
+          "kind": "remote",
+          "lessons": [],
+          "events": [],
+          "homework": [],
+          "note": "Keep this note",
+          "holiday": null,
+          "off_reason": "between_terms"
+        },
+        {
+          "date": "2026-11-03",
+          "weekday": 2,
+          "kind": "holiday",
+          "lessons": [],
+          "events": [],
+          "homework": [],
+          "note": null,
+          "holiday": null,
+          "off_reason": "between_terms"
+        },
+        {
+          "date": "2026-11-04",
+          "weekday": 3,
+          "kind": "holiday",
+          "lessons": [],
+          "events": [],
+          "homework": [],
+          "note": null,
+          "holiday": {
+            "code": "ru_unity",
+            "title": "День народного единства",
+            "stops_lessons": true
+          },
+          "off_reason": "between_terms"
+        }
+      ],
+      "next_queries": []
+    },
+    {
+      "name": "bounded_next_day_skips_fully_cancelled_date",
+      "input": {
+        "template": [
+          {
+            "weekday": 1,
+            "index": 1,
+            "subject": "Mathematics",
+            "parity": "any",
+            "room": null,
+            "teacher": null
+          },
+          {
+            "weekday": 5,
+            "index": 1,
+            "subject": "Mathematics",
+            "parity": "any",
+            "room": null,
+            "teacher": null
+          }
+        ],
+        "bells": {
+          "1": [
+            {
+              "index": 1,
+              "starts_at": "09:00:00",
+              "ends_at": "09:45:00"
+            }
+          ]
+        },
+        "default_bell_schedule_id": 1,
+        "subjects": [],
+        "terms": {},
+        "day_edits": [],
+        "lesson_edits": [
+          {
+            "date": "2026-10-19",
+            "index": 1,
+            "action": "cancel",
+            "subject": null,
+            "room": null,
+            "teacher": null,
+            "note": "No lesson"
+          }
+        ],
+        "holidays": []
+      },
+      "resolve": {
+        "start": "2026-10-16",
+        "days": 4
+      },
+      "expected_days": [
+        {
+          "date": "2026-10-16",
+          "weekday": 5,
+          "kind": "normal",
+          "lessons": [
+            {
+              "index": 1,
+              "subject": "Mathematics",
+              "starts_at": "09:00:00",
+              "ends_at": "09:45:00",
+              "room": null,
+              "teacher": null,
+              "color": null,
+              "is_replaced": false,
+              "is_cancelled": false,
+              "note": null
+            }
+          ],
+          "events": [],
+          "homework": [],
+          "note": null,
+          "holiday": null,
+          "off_reason": null
+        },
+        {
+          "date": "2026-10-17",
+          "weekday": 6,
+          "kind": "normal",
+          "lessons": [],
+          "events": [],
+          "homework": [],
+          "note": null,
+          "holiday": null,
+          "off_reason": null
+        },
+        {
+          "date": "2026-10-18",
+          "weekday": 7,
+          "kind": "normal",
+          "lessons": [],
+          "events": [],
+          "homework": [],
+          "note": null,
+          "holiday": null,
+          "off_reason": null
+        },
+        {
+          "date": "2026-10-19",
+          "weekday": 1,
+          "kind": "normal",
+          "lessons": [
+            {
+              "index": 1,
+              "subject": "Mathematics",
+              "starts_at": "09:00:00",
+              "ends_at": "09:45:00",
+              "room": null,
+              "teacher": null,
+              "color": null,
+              "is_replaced": false,
+              "is_cancelled": true,
+              "note": "No lesson"
+            }
+          ],
+          "events": [],
+          "homework": [],
+          "note": null,
+          "holiday": null,
+          "off_reason": null
+        }
+      ],
+      "next_queries": [
+        {
+          "after": "2026-10-16",
+          "expected": {
+            "date": "2026-10-23",
+            "weekday": 5,
+            "kind": "normal",
+            "lessons": [
+              {
+                "index": 1,
+                "subject": "Mathematics",
+                "starts_at": "09:00:00",
+                "ends_at": "09:45:00",
+                "room": null,
+                "teacher": null,
+                "color": null,
+                "is_replaced": false,
+                "is_cancelled": false,
+                "note": null
+              }
+            ],
+            "events": [],
+            "homework": [],
+            "note": null,
+            "holiday": null,
+            "off_reason": null
+          }
+        },
+        {
+          "after": "2027-05-31",
+          "expected": null
+        }
+      ]
+    }
+  ]
+}
