@@ -25,8 +25,11 @@ The full server run passed 3,909 tests with 17 expected skips. Ruff and mypy
 passed. Android passed 2,246 unique JVM cases across six modules, both assemblies
 and Detekt. Moving the test scratch directory corrected Windows Room's path
 failure. Independent review verified the final fixes to v1 request constraints
-and Alembic inline constraints. Record integrated CI and the deployed source in
-this batch's promotion PR.
+and Alembic inline constraints. Console CI caught the new server comparison
+missing from its reviewed workflow inventory. The corrected inventory records
+the pull request comparison, and local pytest checks snapshot freshness.
+The complete Console suite passed 59 tests and Ruff. Record integrated CI and
+the deployed source in this batch's promotion PR.
 
 **29 November 2026 — Combined Console, Android transport and standalone delivery.**
 

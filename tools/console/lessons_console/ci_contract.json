@@ -116,7 +116,9 @@
       {
         "identity": "step-0",
         "action": "actions/checkout@v7",
-        "with": {},
+        "with": {
+          "fetch-depth": 0
+        },
         "if": "success()",
         "cwd": "server",
         "env": {},
@@ -158,6 +160,15 @@
         "cwd": "server",
         "env": {},
         "continue-on-error": false
+      },
+      {
+        "identity": "Check v1 OpenAPI compatibility",
+        "run_sha256": "1bd60ce928b78bbc6386b1addc6692382d5ddb693158f414e343b3fd64bf048c",
+        "if": "github.event_name == 'pull_request'",
+        "cwd": "server",
+        "env": {},
+        "continue-on-error": false,
+        "reason": "GitHub supplies the pull request event and exact base revision. Local pytest checks snapshot freshness."
       },
       {
         "identity": "Test",
