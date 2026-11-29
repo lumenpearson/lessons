@@ -159,6 +159,7 @@ and `uv run --locked pytest -q`; fake processes and a headless pilot require no 
 See [its README](tools/console/README.md) for preparation, cancellation and scope.
 
 - Serialize Host startup with queued/running preparation or generation, and guard the post-queue/prelaunch boundary too (`test_console_6c.py`, #784).
+- Revalidate the Host session and generation after an asynchronous listener probe so Stop cannot leave a marker check eligible to start (`test_host_check_race.py`, #787).
 
 CI (`.github/workflows/ci.yml`) is: ruff, mypy, pytest (`-n auto`), `./gradlew test`, both
 assembles, and `./gradlew detekt` after them; and, when `proto/`, `buf.*` or

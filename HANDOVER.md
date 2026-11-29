@@ -44,6 +44,17 @@ delivery receipts. 5c #770 and standalone store #777 proceed independently;
 their written code does not establish runtime acceptance or permit v1 retirement.
 
 **29 November 2026 — Console 6c local gates passed; publication next.**
+The follow-up #787 fixes a pending marker-ownership probe that could submit its
+check after Stop had completed. `Host.check()` now revalidates its captured
+session, generation, active state and readiness after the asynchronous probe.
+One deterministic regression reproduced the original failure, passed with the
+fix, and was followed by the complete 58-case console suite and locked Ruff,
+all green. A fresh independent review of the exact fix and test found no blocker.
+All four command jobs ended, the 34 frozen inputs matched, and no SDK, UI, backend
+or production operation ran in that check. The Python-only follow-up leaves the
+accepted Android inputs below unchanged. Final-head CI and production acceptance
+remain delivery gates; the historical CI receipt is not a substitute.
+
 The one admitted Android controller completed all eight serial steps, without a
 retry. Actual signing presence states, configuration-cache reuse and invalidation
 after moving a synthetic keystore file all passed. The complete REST/non-streaming

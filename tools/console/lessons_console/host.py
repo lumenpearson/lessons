@@ -269,8 +269,12 @@ class Host:
     async def check(self):
         from lessons_console.tasks import bind
         current = self.session
+        generation = self.generation
         if not self.active or not current.ready or not await asyncio.to_thread(self.listener_probe, current.run):
             raise Refusal("Start a ready owned Host before its backend's marker checks.")
+        if (self.session is not current or generation != self.generation
+                or not self.active or not current.ready):
+            raise Refusal("Host marker check was cancelled.")
         if self.check_run and not self.check_run.finished.is_set():
             raise Refusal("This Host already has marker checks running.")
         self.check_run = self.runner.submit(bind("host.check", {"backend": current.backend, "session": current.identity}))
