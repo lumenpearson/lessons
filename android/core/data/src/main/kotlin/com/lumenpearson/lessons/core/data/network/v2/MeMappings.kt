@@ -12,3 +12,6 @@ internal fun DeviceLink.withLinkCode(code: String?, deepLink: String?): DeviceLi
         ?: throw malformedV2Payload("The unlinked phone received no link code"),
     botDeepLink = deepLink?.trim()?.ifBlank { null },
 )
+
+internal fun DeviceLink.requireReconciledLink(): DeviceLink = takeIf { it.linked }
+    ?: throw malformedV2Payload("The unlinked phone received no link code")

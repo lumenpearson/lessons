@@ -13,24 +13,30 @@ import com.lumenpearson.lessons.core.data.network.v2.dto.RoleWireSerializer
 import com.lumenpearson.lessons.core.data.repository.DeviceLink
 
 internal class RpcMeRemote(private val rpc: RpcCalls) : MeRemote {
-    override suspend fun refresh(observation: CallObservation): DeviceLink {
-        val answer = rpc.unary(Get, GetMeRequest.getDefaultInstance(), observation)
-        return linked(answer.me.takeIf { answer.hasMe() }, observation)
-    }
+    override suspend fun refresh(observation: CallObservation): DeviceLink =
+        completeLink(getMe(observation), observation)
 
     override suspend fun unlink(observation: CallObservation): DeviceLink {
         val answer = rpc.unary(Unlink, UnlinkMeRequest.getDefaultInstance(), observation)
-        return linked(answer.me.takeIf { answer.hasMe() }, observation)
+        return completeLink(answer.me.takeIf { answer.hasMe() }.toDeviceLink(), observation)
     }
 
-    private suspend fun linked(me: Me?, observation: CallObservation): DeviceLink {
-        val value = me ?: throw malformedV2Payload("The response has no device identity")
-        val link = deviceLink(value.deviceName, value.linked,
-            RoleWireSerializer.wireName(value.roleValue), value.canEdit)
+    private suspend fun getMe(observation: CallObservation): DeviceLink {
+        val answer = rpc.unary(Get, GetMeRequest.getDefaultInstance(), observation)
+        return answer.me.takeIf { answer.hasMe() }.toDeviceLink()
+    }
+
+    private suspend fun completeLink(link: DeviceLink, observation: CallObservation): DeviceLink {
         if (link.linked) return link
-        val answer = rpc.unary(CreateCode, CreateLinkCodeRequest.getDefaultInstance(), observation.followUp())
-        val code = answer.linkCode.takeIf { answer.hasLinkCode() }
-        return link.withLinkCode(code?.code, code?.botDeepLink)
+        val codeRequest = observation.followUp()
+        val answer = rpc.unary(CreateCode, CreateLinkCodeRequest.getDefaultInstance(), codeRequest)
+        return if (answer.hasLinkCode()) link.withLinkCode(answer.linkCode.code, answer.linkCode.botDeepLink)
+        else getMe(codeRequest.followUp()).requireReconciledLink()
+    }
+
+    private fun Me?.toDeviceLink(): DeviceLink {
+        val value = this ?: throw malformedV2Payload("The response has no device identity")
+        return deviceLink(value.deviceName, value.linked, RoleWireSerializer.wireName(value.roleValue), value.canEdit)
     }
 
     private companion object {

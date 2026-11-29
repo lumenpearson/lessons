@@ -143,6 +143,41 @@ class LogNavigationTest {
     }
 
     @Test
+    fun `reopening starts at the first page while the old page is pending`() = runTest {
+        val scope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
+        val fixture = Fixture(ManagementPlumbing(scope))
+        fixture.actions.openLog()
+        fixture.answer(0, page(100, "old-cursor"))
+        fixture.actions.showNextLogPage()
+
+        fixture.actions.openLog()
+
+        assertEquals(listOf("", "old-cursor", ""), fixture.requests)
+        fixture.answer(2, page(101, "new-cursor"))
+        fixture.answer(1, page(80, "older-cursor"))
+        assertEquals(101L, fixture.plumbing.state.value.log.value?.entries?.single()?.id)
+        assertEquals(LogNavigation(), fixture.plumbing.state.value.logNavigation)
+    }
+
+    @Test
+    fun `a late refusal from the previous visit does not replace the reopened sheet`() = runTest {
+        val scope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
+        val fixture = Fixture(ManagementPlumbing(scope))
+        fixture.actions.openLog()
+        fixture.answer(0, page(100, "old-cursor"))
+        fixture.actions.showNextLogPage()
+
+        fixture.actions.closeLog()
+        fixture.pending[1].complete(Result.failure(ManageFailure.NotLinked))
+        assertEquals(null, fixture.plumbing.state.value.gone)
+
+        fixture.actions.openLog()
+        assertEquals(true, fixture.plumbing.state.value.log.loading)
+        fixture.answer(2, page(101, "new-cursor"))
+        assertEquals(101L, fixture.plumbing.state.value.log.value?.entries?.single()?.id)
+    }
+
+    @Test
     fun `an empty next page retains the path to the visible previous page`() = runTest {
         val scope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
         val fixture = Fixture(ManagementPlumbing(scope))

@@ -522,6 +522,9 @@ both run, and a second run finds nothing to do. `0018` asks per column, as `0015
 
 ### A migration goes BEFORE the deploy, not after
 
+The [Alembic revision history](history.md#the-alembic-chain-through-0019) records the previous
+schema changes and the order in which they were applied.
+
 This is not a matter of taste. A merge to `master` deploys to Vercel by itself, while the
 migration is run by hand — and between them is a window in which the code knows about a
 column the database does not have. Production has already been taken down that way: code

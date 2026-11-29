@@ -78,6 +78,17 @@ if engine.dialect.name == "sqlite":
         dbapi_connection.create_function("lower", 1, _unicode_lower)
         dbapi_connection.create_function("upper", 1, _unicode_upper)
 
+    @event.listens_for(engine.sync_engine, "reset")
+    def _sqlite_rollback_failed_commit(dbapi_connection, _connection_record, reset_state) -> None:
+        """A refused COMMIT can leave a write open despite SQLAlchemy's reset (#378)."""
+        if (
+            reset_state.asyncio_safe
+            and not reset_state.terminate_only
+            and reset_state.transaction_was_reset
+            and dbapi_connection.driver_connection.in_transaction
+        ):
+            dbapi_connection.rollback()
+
     @event.listens_for(engine.sync_engine, "savepoint")
     def _sqlite_savepoint_inside_a_transaction(conn, name) -> None:
         """Begin the transaction a savepoint assumes, when nothing has yet (#373).

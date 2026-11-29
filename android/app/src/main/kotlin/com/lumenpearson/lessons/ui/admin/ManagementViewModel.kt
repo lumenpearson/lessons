@@ -181,6 +181,10 @@ class ManagementViewModel(
 
     // -- the log ------------------------------------------------------------
 
+    fun openLog() = logActions.openLog()
+
+    fun closeLog() = logActions.closeLog()
+
     fun loadLog() = logActions.loadLog()
 
     /** @see LogActions.showNextLogPage */

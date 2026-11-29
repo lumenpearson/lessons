@@ -1631,6 +1631,77 @@ async def test_cron_tick_delivers_a_morning_digest_once(
     assert settings.last_morning_sent == MONDAY
 
 
+async def test_a_hung_cron_send_and_close_leave_later_reminders_due(
+    client, session, school_class, monkeypatch
+):
+    _configure_cron(monkeypatch)
+    await _subscriber(session, school_class, 42, morning_at=time(7, 30))
+    await _subscriber(session, school_class, 43, morning_at=time(7, 30))
+    task = PersonalTask(
+        class_id=school_class.id, telegram_id=44, title="Notebook",
+        remind_at=datetime(2026, 9, 7, 7, 30),
+    )
+    session.add(task)
+    await session.commit()
+
+    class MondayMorning(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 9, 7, 4, 45, tzinfo=tz)
+
+    close_released = asyncio.Event()
+
+    @dataclass
+    class HungBot(FakeBot):
+        attempted: list[int] = field(default_factory=list)
+        close_interrupted: bool = False
+
+        async def send_message(self, chat_id: int, text: str, **kwargs: Any) -> None:
+            self.attempted.append(chat_id)
+            await asyncio.Event().wait()
+
+        async def close(self) -> None:
+            try:
+                await close_released.wait()
+            except asyncio.CancelledError:
+                self.close_interrupted = True
+                raise
+
+    hung, healthy = HungBot(), FakeBot()
+    bots = iter((hung, healthy))
+    monkeypatch.setattr(cron, "datetime", MondayMorning)
+    monkeypatch.setattr(cron, "REMINDER_SEND_SECONDS", 1.0, raising=False)
+    monkeypatch.setattr(cron.telegram_send, "POST_COMMIT_CLOSE_SECONDS", 0.2)
+    monkeypatch.setattr(cron, "_build_bot", lambda: next(bots))
+    headers = {"X-Cron-Secret": CRON_SECRET}
+    request = asyncio.create_task(client.post("/api/v1/cron/tick", headers=headers))
+    try:
+        first = await asyncio.wait_for(asyncio.shield(request), timeout=4.0)
+    except TimeoutError:
+        pytest.fail("the tick waited on Telegram")
+    finally:
+        if not request.done():
+            close_released.set()
+            request.cancel()
+            await asyncio.gather(request, return_exceptions=True)
+
+    assert first.status_code == 200, first.text
+    body = first.json()
+    assert (body["morning"], body["evening"], body["tasks"], body["failed"]) == (0, 0, 0, 1)
+    assert len(hung.attempted) == 1 and hung.close_interrupted
+    attempted = hung.attempted[0]
+    assert attempted in {42, 43}
+    waiting, = {42, 43} - {attempted}
+    await session.refresh(task)
+    assert task.remind_at == datetime(2026, 9, 7, 7, 30)
+
+    second = await client.post("/api/v1/cron/tick", headers=headers)
+    assert second.status_code == 200, second.text
+    assert second.json()["morning"] == second.json()["tasks"] == 1
+    assert [recipient for recipient, _ in healthy.sent] == [waiting, 44]
+    assert healthy.closed
+
+
 async def test_cron_tick_sweeps_stale_rows(client, session, school_class, monkeypatch, tick_bot):
     _configure_cron(monkeypatch)
     old = datetime.utcnow() - timedelta(days=3)

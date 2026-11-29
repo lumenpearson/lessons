@@ -35,6 +35,9 @@ log = logging.getLogger(__name__)
 
 router = APIRouter(route_class=DishkaAnnotatedRoute, prefix="/api/v1", tags=["cron"])
 
+# Shared by all reminder sends, counted from tick start to leave time for the sweeps and checks.
+REMINDER_SEND_SECONDS = 12.0
+
 # Failed join attempts older than the throttle's window count for nothing.
 # The limiter prunes them itself on every failure it records; this sweep is
 # for the quiet weeks in which nobody mistypes a code and nothing prunes.
@@ -158,9 +161,14 @@ async def tick(
 
     bot = _build_bot()
     try:
-        counts = await reminders.send_due(session, bot, datetime.now(UTC))
+        counts = await reminders.send_due(
+            session, bot, datetime.now(UTC), deadline=started + REMINDER_SEND_SECONDS
+        )
     finally:
-        await telegram_send.close_bot(bot)
+        try:
+            await telegram_send.close_bot(bot, timeout=telegram_send.POST_COMMIT_CLOSE_SECONDS)
+        except Exception as error:  # noqa: BLE001 - closing cannot undo a send or fail the tick
+            log.warning("could not close the reminder bot: %s", type(error).__name__)
 
     # Ended before the FSM sweep, the one step here on a connection of its
     # own. Every claim has committed already, so on Postgres this ends

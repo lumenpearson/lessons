@@ -31,6 +31,7 @@ go red.
 from __future__ import annotations
 
 import ast
+import asyncio
 import importlib
 from dataclasses import dataclass, field
 from datetime import date as Date
@@ -43,6 +44,7 @@ import httpx
 import pytest
 from httpx import ASGITransport
 from sqlalchemy import delete as sa_delete
+from sqlalchemy import select
 
 from app import telegram_send
 from app.api import edit
@@ -51,8 +53,9 @@ from app.bot.handlers.content.homework import homework_text
 from app.bot.handlers.content.overrides import override_cancel, override_clear, override_subject
 from app.config import get_settings
 from app.contract.lessons.v2 import homework_pb
+from app.db import SessionLocal
 from app.main import app
-from app.models import BotUser, DeviceToken, Homework, ReminderSettings, Role
+from app.models import AuditEntry, BotUser, DeviceToken, Homework, ReminderSettings, Role
 from app.rpc import day as rpc_day
 from app.rpc import event as rpc_event
 from app.rpc import homework as rpc_homework
@@ -367,6 +370,76 @@ async def test_what_v2_pushes_grows_by_no_more_than_the_cap(
     assert len(bot.sent) == 2
     assert len(flooded) - len(short) <= notify.NOTIFY_TEXT_MAX
     assert FLOOD not in flooded
+
+
+@pytest.mark.parametrize("transport", ["v1", "v2"])
+async def test_a_hung_subscriber_does_not_hold_the_committed_edit_open(
+    transport, api, v2, v2_tokens, session, school_class, monkeypatch
+):
+    class_id = school_class.id
+    due = _tomorrow(school_class).isoformat()
+    for telegram_id in (7005, 7006):
+        session.add(
+            ReminderSettings(class_id=class_id, telegram_id=telegram_id, notify_homework=True)
+        )
+    await session.commit()
+
+    class SlowNotice(_Bot):
+        attempted = 0
+        interrupted = False
+        closed = False
+
+        async def send_message(self, chat_id: int, text: str, **kwargs: Any) -> None:
+            self.attempted += 1
+            if self.attempted == 2:
+                try:
+                    await asyncio.Event().wait()
+                finally:
+                    self.interrupted = True
+            await super().send_message(chat_id, text, **kwargs)
+
+        async def close(self) -> None:
+            self.closed = True
+
+    bot = SlowNotice()
+    monkeypatch.setattr(edit, "_build_bot", lambda: bot)
+    monkeypatch.setattr(telegram_send, "build_bot", lambda: bot)
+    monkeypatch.setattr(telegram_send, "POST_COMMIT_NOTICE_SECONDS", 1.0, raising=False)
+
+    async def save() -> int:
+        if transport == "v1":
+            response = await api.client.put(
+                "/api/v1/homework",
+                json={"due_date": due, "subject": "Алгебра", "text": "Page 12"},
+                headers={"Authorization": f"Bearer {api.token}"},
+            )
+            return response.status_code
+        response = await v2.rest(
+            "HomeworkService/CreateHomework",
+            homework_pb.CreateHomeworkRequest(
+                homework=homework_pb.Homework(due_date=due, subject="Алгебра", text="Page 12")
+            ),
+            token=v2_tokens["editor"],
+        )
+        return response.status
+
+    try:
+        status = await asyncio.wait_for(save(), timeout=3.0)
+    except TimeoutError:
+        status = None
+
+    async with SessionLocal() as fresh:
+        saved = await fresh.scalar(select(Homework).where(Homework.class_id == class_id))
+        audit = await fresh.scalar(
+            select(AuditEntry).where(
+                AuditEntry.class_id == class_id, AuditEntry.action == "homework.add"
+            )
+        )
+        assert saved is not None and saved.text == "Page 12"
+        assert audit is not None
+    assert status == (200 if transport == "v1" else 201), "the request waited on Telegram"
+    assert bot.attempted == 2 and bot.interrupted and bot.closed
+    assert len(bot.sent) == 1 and "Page 12" in bot.sent[0][1]
 
 
 # --------------------------------------------------------------------------

@@ -828,19 +828,30 @@ async def test_a_region_that_refuses_this_address_is_failing(monkeypatch, refusa
     assert result.hint == health.HINT_DIRECT
 
 
-async def test_a_region_that_does_not_answer_is_failing_and_the_proxy_s_password_is_never_said(
-    monkeypatch,
-):
+async def test_a_refused_region_tunnel_tells_the_owner_to_check_the_proxy(session, monkeypatch):
+    session.add(_live("zabaikalsky"))
+    await session.commit()
+    _fake_proxy(monkeypatch, lambda request: httpx.Response(200))
+
     def refuse(proxy, request):
         raise httpx.ProxyError(f"403 Forbidden from {PROXY}")
 
-    _fake_routes(monkeypatch, refuse)
-    result = await health.check_diary_region(
-        regions.get("zabaikalsky"), Settings(DIARY_PROXY_URL=PROXY)
+    asked = _fake_routes(monkeypatch, refuse)
+    sent = Sent()
+    statuses = await health.run(
+        session, Settings(DIARY_PROXY_URL=PROXY), v2_mounted=True, send=sent
     )
-    assert (result.status, result.reason) == (FAILING, "no answer through the proxy: ProxyError")
-    assert result.hint == health.HINT_PROXIED
-    assert "hunter2" not in result.reason
+
+    assert (statuses["diary_proxy"], statuses["diary_region:zabaikalsky"]) == (OK, FAILING)
+    ((proxy, _),) = asked
+    assert proxy == PROXY
+    (alert,) = sent.texts
+    assert "Проверьте правила доступа (ACL) и авторизацию на прокси" in alert
+    assert "via_proxy" not in alert
+    assert "<code>proxy refused the tunnel: ProxyError</code>" in alert
+    reason = (await _rows(session))["diary_region:zabaikalsky"].reason
+    assert reason == "proxy refused the tunnel: ProxyError"
+    assert "hunter2" not in alert
 
 
 async def test_a_region_slower_than_its_budget_is_failing_and_says_it_timed_out(monkeypatch):

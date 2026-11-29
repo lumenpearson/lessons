@@ -43,11 +43,13 @@ field, not against the app in this diff (`docs/engineering.md`, «Contracts»).
 - [ ] An installed app of the previous version still reads every answer it reads today: no
       field removed or renamed in `/api/v1`, no enum value it does not know sent to it,
       no new required field in what it posts
+      (a deliberate break needs `V1-OpenAPI-Break: MIN_CLIENT_VERSION=<versionCode>`
+      on its own line and a rollout plan that covers installed v1 clients)
 - [ ] A v2 change passed `buf breaking`, or it says here why the break is safe
 - [ ] If the change can go wrong in production, it says how it is switched off without a
       revert (a setting, `MIN_CLIENT_VERSION`, a feature the tick skips) — or that it cannot be
-- [ ] The migration's side of the merge is stated (additive before, constraint after), or
-      there is no migration
+- [ ] The migration's `MERGE_SIDE` is quoted here, along with `DESTROYS` when the change
+      can remove stored data, or there is no migration
 
 ## Verification
 
