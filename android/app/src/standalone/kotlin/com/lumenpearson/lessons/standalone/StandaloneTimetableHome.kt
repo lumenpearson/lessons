@@ -53,11 +53,17 @@ internal fun StandaloneTimetableHome(
     ) {
         var lessonRevision by rememberSaveable { mutableStateOf<Long?>(null) }
         var notificationsOpen by rememberSaveable { mutableStateOf(false) }
+        var tasksOpen by rememberSaveable { mutableStateOf(false) }
         LaunchedEffect(openDate) {
             if (openDate != null) {
                 lessonRevision = null
                 notificationsOpen = false
+                tasksOpen = false
             }
+        }
+        if (tasksOpen) {
+            StandalonePersonalTasks(app.store.tasks) { tasksOpen = false }
+            return@LessonsTheme
         }
         if (notificationsOpen) {
             StandaloneNotifications(settings.alerts, app::updateAlerts) { notificationsOpen = false }
@@ -77,6 +83,7 @@ internal fun StandaloneTimetableHome(
                 editDetails = editDetails,
                 onAddLesson = { lessonRevision = authored.revision },
                 onOpenNotifications = { notificationsOpen = true },
+                onOpenTasks = { tasksOpen = true },
             )
         }
     }
@@ -91,6 +98,7 @@ private fun StandaloneCalendar(
     editDetails: () -> Unit,
     onAddLesson: () -> Unit,
     onOpenNotifications: () -> Unit,
+    onOpenTasks: () -> Unit,
 ) {
     var lessonToEdit by rememberSaveable { mutableStateOf<String?>(null) }
     var recurringEditRevision by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -141,6 +149,9 @@ private fun StandaloneCalendar(
                     lessonToEdit = entry.recurringKey()
                     recurringEditRevision = authored.revision
                 }
+            }
+            TextButton(onClick = onOpenTasks) {
+                Text(correctedString(R.string.standalone_tasks))
             }
             TextButton(onClick = onOpenNotifications) {
                 Text(correctedString(R.string.settings_alerts))

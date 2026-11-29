@@ -141,13 +141,7 @@ class LocalHomeworkMigrationTest {
     }
 
     private fun createV1(classId: UUID, date: LocalDate) {
-        val schema = File("schemas/${LocalClassDatabase::class.java.name}/1.json")
-            .bufferedReader().use { reader -> JSONObject(reader.readText()).getJSONObject("database") }
-        context.openOrCreateDatabase(LocalClassDatabase.NAME, Context.MODE_PRIVATE, null).use { database ->
-            val entities = schema.getJSONArray("entities")
-            for (i in 0 until entities.length()) createEntity(database, entities.getJSONObject(i))
-            val setup = schema.getJSONArray("setupQueries")
-            for (i in 0 until setup.length()) database.execSQL(setup.getString(i))
+        context.createLegacyClassDatabase(1) { database ->
             database.execSQL(
                 """
                 INSERT INTO authored_class (slot, classId, name, timeZoneId, revision, committedAtMillis)
@@ -161,7 +155,6 @@ class LocalHomeworkMigrationTest {
                 arrayOf(date.toEpochDay()),
             )
             createTeachingMonday(database)
-            database.version = schema.getInt("version")
         }
     }
 
@@ -177,14 +170,29 @@ class LocalHomeworkMigrationTest {
                 "VALUES (1, 1, 'ANY', 'Мировая история', 0, 1)",
         )
     }
+}
 
-    private fun createEntity(database: SQLiteDatabase, entity: JSONObject) {
-        val name = entity.getString("tableName")
-        database.execSQL(entity.getString("createSql").replace("\${TABLE_NAME}", name))
-        val indices = entity.optJSONArray("indices") ?: JSONArray()
-        for (i in 0 until indices.length()) {
-            val sql = indices.getJSONObject(i).getString("createSql").replace("\${TABLE_NAME}", name)
-            database.execSQL(sql)
+internal fun Context.createLegacyClassDatabase(version: Int, seed: (SQLiteDatabase) -> Unit) {
+    val schemaFile = File("schemas/${LocalClassDatabase::class.java.name}/$version.json")
+    val schema = JSONObject(schemaFile.readText()).getJSONObject("database")
+    openOrCreateDatabase(LocalClassDatabase.NAME, Context.MODE_PRIVATE, null).use { database ->
+        val entities = schema.getJSONArray("entities")
+        for (index in 0 until entities.length()) {
+            createLegacyEntity(database, entities.getJSONObject(index))
         }
+        val setup = schema.getJSONArray("setupQueries")
+        for (index in 0 until setup.length()) database.execSQL(setup.getString(index))
+        seed(database)
+        database.version = schema.getInt("version")
+    }
+}
+
+private fun createLegacyEntity(database: SQLiteDatabase, entity: JSONObject) {
+    val name = entity.getString("tableName")
+    database.execSQL(entity.getString("createSql").replace("\${TABLE_NAME}", name))
+    val indices = entity.optJSONArray("indices") ?: JSONArray()
+    for (index in 0 until indices.length()) {
+        val createIndex = indices.getJSONObject(index).getString("createSql")
+        database.execSQL(createIndex.replace("\${TABLE_NAME}", name))
     }
 }

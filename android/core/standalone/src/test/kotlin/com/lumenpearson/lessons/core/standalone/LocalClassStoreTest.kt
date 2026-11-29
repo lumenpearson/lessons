@@ -218,8 +218,8 @@ class LocalClassStoreTest {
 @Database(
     entities = [LocalClassRow::class, SubjectRow::class, BellScheduleRow::class, BellPeriodRow::class,
         TemplateRow::class, TermRow::class, DayEditRow::class, LessonEditRow::class, HolidayRow::class,
-        HomeworkRow::class],
-    version = 3,
+        HomeworkRow::class, LocalTaskRow::class],
+    version = 4,
     exportSchema = false,
 )
 internal abstract class FutureLocalClassDatabase : RoomDatabase()

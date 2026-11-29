@@ -31,11 +31,12 @@ kotlin {
 
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 
-// The upgrade regression reconstructs an old database from this exported schema.
+// The upgrade regressions reconstruct old databases from the exported schemas.
 tasks.withType<Test>().configureEach {
-    val legacySchema = "schemas/com.lumenpearson.lessons.core.standalone.LocalClassDatabase/1.json"
-    inputs.file(layout.projectDirectory.file(legacySchema))
-        .withPropertyName("authoredV1Schema")
+    val schemaRoot = "schemas/com.lumenpearson.lessons.core.standalone.LocalClassDatabase"
+    val legacySchemas = listOf("1.json", "2.json").map { layout.projectDirectory.file("$schemaRoot/$it") }
+    inputs.files(legacySchemas)
+        .withPropertyName("previousAuthoredSchemas")
         .withPathSensitivity(PathSensitivity.RELATIVE)
 }
 

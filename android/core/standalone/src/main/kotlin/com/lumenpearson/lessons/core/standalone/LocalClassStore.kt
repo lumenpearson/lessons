@@ -16,6 +16,8 @@ class LocalClassStore internal constructor(
     private val clock: Clock = Clock.systemUTC(),
     private val newId: () -> UUID = UUID::randomUUID,
 ) : Closeable {
+    val tasks: LocalPersonalTaskStore = LocalPersonalTaskStore(database, clock)
+
     fun observe(): Flow<AuthoredLocalClass?> = database.classDao().observe()
         .map { read() }.distinctUntilChanged()
 

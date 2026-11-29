@@ -55,4 +55,25 @@
     <string name="standalone_homework_conflict">The day has changed. Reopen the actions for this day.</string>
     <string name="standalone_homework_invalid">Check the subject and text. Each subject can have one assignment per day.</string>
     <string name="standalone_homework_alert_description">Evening reminder for assignments due tomorrow, when there are lessons.</string>
+    <string name="standalone_tasks">Tasks</string>
+    <string name="standalone_task_add">Add task</string>
+    <string name="standalone_task_edit">Edit task</string>
+    <string name="standalone_task_remove">Remove task</string>
+    <string name="standalone_task_remove_detail">Remove the task “%1$s”?</string>
+    <string name="standalone_tasks_open">Open tasks only</string>
+    <string name="standalone_tasks_all">Show completed</string>
+    <string name="standalone_tasks_empty">There are no tasks here yet</string>
+    <string name="standalone_task_conflict">The task has changed. Reopen it to continue.</string>
+    <string name="standalone_task_invalid">Check the task title, notes and deadline.</string>
+    <string name="standalone_task_title">Title</string>
+    <string name="standalone_task_notes">Notes</string>
+    <string name="standalone_task_due_date">Due date</string>
+    <string name="standalone_task_due_time">Due time</string>
+    <string name="standalone_task_priority_low">Low priority</string>
+    <string name="standalone_task_priority_normal">Normal priority</string>
+    <string name="standalone_task_priority_high">High priority</string>
+    <string name="standalone_task_complete">Complete “%1$s”</string>
+    <string name="standalone_task_reopen">Reopen “%1$s”</string>
+    <string name="standalone_task_date_format">YYYY-MM-DD</string>
+    <string name="standalone_task_time_format">HH:MM</string>
 </resources>

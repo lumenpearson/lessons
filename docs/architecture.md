@@ -270,11 +270,12 @@ The app's five Gradle modules and the standalone storage library:
 
 `:core:model` being a plain JVM library is the load-bearing decision: the state
 engine is the most logic-dense part of the product, and this makes its test suite
-run in milliseconds with no emulator and no Android SDK. Its 145 tests cover a full school day minute by minute
+run in milliseconds with no emulator and no Android SDK. Its 150 tests cover a full school day minute by minute
 and source/build invariants.
 
-The widget module exists so the home-screen widget can reach the cached timetable
-without dragging the app's entire UI graph into its process.
+The widget module reaches the timetable without loading the app's UI graph.
+The standard app supplies cached server data. The standalone app supplies its
+authored class.
 
 ### Authored local class
 
@@ -284,9 +285,12 @@ transaction that writes the class and its child rows. Readers project one commit
 revision with the pure Kotlin resolver and the authored school time zone. Python and
 Kotlin use the same schedule fixtures.
 
-The application does not yet link the standalone library. Scenario 5 also requires
-local onboarding, editing and app/widget composition. Scenario 6 additionally requires
-the diary and proxy work.
+The standalone flavor links this library for local onboarding, calendar editing,
+assignments, personal tasks and widget updates. The standard flavor uses its
+server-backed repositories. Room schema 3 adds a task table while retaining
+the version 2 class and assignments. Task edits use the row's own revision.
+A task's deadline is in the class's wall time and its completion is an
+instant. The diary and proxy for scenario 6 still need their own acceptance.
 
 ### Data flow
 
@@ -328,10 +332,9 @@ deleting data. Cleanup cancels both the SDK response channel and HTTP receive
 side, including when refresh has stopped consuming revisions. No Application,
 worker or widget starts a watch. Native/live-host acceptance remains separate.
 
-The pure Kotlin resolver projects authored inputs into the same SchoolDay model.
-A shared fixture corpus is read by the Kotlin and Python tests. The Room library
-stores the authored inputs. The standalone design and plan cover the remaining
-app composition, local editors and build flavor.
+The standalone flavor projects its authored Room data into the same
+`SchoolDay` model through the pure Kotlin resolver. Its timetable, editing
+and alerts use that projection from the local class's time zone.
 
 Management audit pagination carries the server's opaque next token; the screen
 keeps successful page history and row positions without inventing a total or
@@ -1099,9 +1102,9 @@ with the host.
 
 ## Testing
 
-3916 tests on the server, 2229 on Android; `pytest -q -n auto` and `./gradlew test`, both
+3916 tests on the server, 2230 on Android; `pytest -q -n auto` and `./gradlew test`, both
 offline, both in CI. Android covers `:core:model` 150, `:core:data` 998,
-`:core:designsystem` 205, `:core:standalone` 9,
+`:core:designsystem` 205, `:core:standalone` 10,
 `:widget` 130 and `:app` 737 (#325, #777).
 
 The table below is the load-bearing part of that rather than the whole of it:

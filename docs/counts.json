@@ -5,10 +5,10 @@
       ":core:data": 998,
       ":core:designsystem": 205,
       ":core:model": 150,
-      ":core:standalone": 9,
+      ":core:standalone": 10,
       ":widget": 130
     },
-    "total": 2229
+    "total": 2230
   },
   "server": 3916
 }

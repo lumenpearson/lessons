@@ -9,16 +9,17 @@ import androidx.room.RoomDatabase
 @Database(
     entities = [LocalClassRow::class, SubjectRow::class, BellScheduleRow::class, BellPeriodRow::class,
         TemplateRow::class, TermRow::class, DayEditRow::class, LessonEditRow::class, HolidayRow::class,
-        HomeworkRow::class],
-    version = 2,
+        HomeworkRow::class, LocalTaskRow::class],
+    version = 3,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 internal abstract class LocalClassDatabase : RoomDatabase() {
     abstract fun classDao(): LocalClassDao
     abstract fun templateDao(): LocalTemplateDao
     abstract fun editsDao(): LocalEditsDao
     abstract fun homeworkDao(): LocalHomeworkDao
+    abstract fun taskDao(): LocalTaskDao
 
     companion object {
         const val NAME: String = "standalone-class.db"

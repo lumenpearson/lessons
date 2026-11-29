@@ -6,6 +6,22 @@ place without reopening or redoing anything.
 What every batch before the last two added is in [docs/history.md](docs/history.md),
 newest first.
 
+**29 November 2026 — Personal tasks in standalone.**
+[#409](https://github.com/lumenpearson/lessons/issues/409) now opens a
+personal task list from the local class. A task supports a title, notes,
+optional deadline and priority, completion, reopening, and confirmed removal.
+Open tasks sort by deadline and priority. Completed tasks can be shown
+in the same list. Row revisions protect a task from a stale editor without
+changing the timetable revision.
+
+Room 2→3 keeps the authored class and homework. An independent review and
+a Room upgrade test verified CRUD, order, stable IDs, and completion after
+reopening the database. The final Android run passed 2,230 unique JVM cases
+across six modules, both assemblies and all six Detekt reports. The checks
+found authored task code only in the standalone APKs. They use the
+development key. Dated lesson substitutions, task reminders, assignment
+links, diary, signed installation and production acceptance remain open.
+
 **29 November 2026 — Edit and remove standalone assignments.**
 [#409](https://github.com/lumenpearson/lessons/issues/409) now opens existing
 assignments from the selected date. Editing keeps the Room row ID, and removal
@@ -2770,7 +2786,7 @@ The gates, both halves (`CLAUDE.md` requires running both if you touched both):
 cd server  && ruff check app tests scripts migrations   # clean
 cd server  && pytest -q -n auto                          # 3916 tests, ~15 min on the last Windows run
 cd server  && python -m mypy                             # clean, 242 modules
-cd android && ./gradlew test                             # 2229 tests across the six modules
+cd android && ./gradlew test                             # 2230 tests across the six modules
 cd android && ./gradlew detekt                           # no findings beyond the module baselines
 cd android && ./gradlew assembleDebug assembleRelease    # both assembles
 ```

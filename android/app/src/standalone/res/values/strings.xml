@@ -55,4 +55,25 @@
     <string name="standalone_homework_conflict">День уже изменён. Откройте действия для этого дня заново.</string>
     <string name="standalone_homework_invalid">Проверьте предмет и текст. На этот день для предмета может быть только одно задание.</string>
     <string name="standalone_homework_alert_description">Вечером — о заданиях на завтра, если завтра есть уроки.</string>
+    <string name="standalone_tasks">Задачи</string>
+    <string name="standalone_task_add">Добавить задачу</string>
+    <string name="standalone_task_edit">Изменить задачу</string>
+    <string name="standalone_task_remove">Удалить задачу</string>
+    <string name="standalone_task_remove_detail">Удалить задачу «%1$s»?</string>
+    <string name="standalone_tasks_open">Только открытые</string>
+    <string name="standalone_tasks_all">Показать завершённые</string>
+    <string name="standalone_tasks_empty">Здесь пока нет задач</string>
+    <string name="standalone_task_conflict">Задача уже изменилась. Откройте её заново.</string>
+    <string name="standalone_task_invalid">Проверьте название, заметку и срок задачи.</string>
+    <string name="standalone_task_title">Название</string>
+    <string name="standalone_task_notes">Заметка</string>
+    <string name="standalone_task_due_date">Срок</string>
+    <string name="standalone_task_due_time">Время выполнения</string>
+    <string name="standalone_task_priority_low">Низкий приоритет</string>
+    <string name="standalone_task_priority_normal">Обычный приоритет</string>
+    <string name="standalone_task_priority_high">Высокий приоритет</string>
+    <string name="standalone_task_complete">Отметить задачу «%1$s» выполненной</string>
+    <string name="standalone_task_reopen">Вернуть задачу «%1$s» в список открытых</string>
+    <string name="standalone_task_date_format">ГГГГ-ММ-ДД</string>
+    <string name="standalone_task_time_format">ЧЧ:ММ</string>
 </resources>
