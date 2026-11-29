@@ -68,6 +68,50 @@ class LocalHomeworkMigrationTest {
         }
     }
 
+    @Test
+    fun `homework edits preserve identity and removals reject stale revisions`() = runBlocking {
+        val date = LocalDate.of(2026, 11, 27)
+        createV1(UUID.randomUUID(), date)
+        val original = LocalHomeworkDraft(date, "History", "Read chapter 1")
+        val other = LocalHomeworkDraft(date, "Math", "Exercise 5")
+        val expected = LocalClassStore.open(context).use { store ->
+            val initial = committed(store.addHomework(7, original))
+            val target = initial.homework.single()
+            val both = committed(store.addHomework(initial.revision, other))
+            assertEquals(
+                LocalEditResult.Invalid(LocalClassValidationError.HOMEWORK),
+                store.updateHomework(both.revision, target.id, original.copy(subject = " MATH ")),
+            )
+            assertEquals(both, store.read())
+
+            val edited = committed(
+                store.updateHomework(both.revision, target.id, original.copy(text = "Read chapter 2")),
+            )
+            assertEquals(both.revision + 1, edited.revision)
+            assertEquals(target.copy(text = "Read chapter 2"), edited.homework.first { it.id == target.id })
+            assertEquals(
+                LocalEditResult.Conflict(edited.revision),
+                store.updateHomework(both.revision, target.id, original),
+            )
+            assertEquals(LocalEditResult.Conflict(edited.revision), store.removeHomework(both.revision, target.id))
+            assertEquals(edited, store.read())
+
+            val removed = committed(store.removeHomework(edited.revision, target.id))
+            assertEquals(edited.revision + 1, removed.revision)
+            assertEquals(both.homework.filterNot { it.id == target.id }, removed.homework)
+            assertEquals(
+                LocalEditResult.Conflict(removed.revision),
+                store.removeHomework(removed.revision, target.id),
+            )
+            removed
+        }
+        LocalClassStore.open(context).use { store ->
+            assertEquals(expected, store.read())
+            val day = LocalTimetableProjection().window(expected, date, 1).timetable.days.single()
+            assertEquals(listOf(HomeworkItem(other.subject, other.text)), day.homework)
+        }
+    }
+
     private suspend fun addAndRetainHomework(
         store: LocalClassStore,
         original: AuthoredLocalClass,

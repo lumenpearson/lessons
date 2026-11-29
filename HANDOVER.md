@@ -6,6 +6,21 @@ place without reopening or redoing anything.
 What every batch before the last two added is in [docs/history.md](docs/history.md),
 newest first.
 
+**29 November 2026 — Edit and remove standalone assignments.**
+[#409](https://github.com/lumenpearson/lessons/issues/409) now opens existing
+assignments from the selected date. Editing keeps the Room row ID, and removal
+asks for confirmation. An outdated class revision or a missing assignment
+refuses the write. The Room schema stays at version 2.
+
+Independent review covered the standalone menu, modal ownership and the
+transaction that updates the dated row and revision. The full Android run
+passed 2,229 unique JVM cases and built debug and release APKs for both
+variants. A long line in the new test was the only Detekt finding. The
+corrected standalone module passed its nine JVM cases and Detekt. The other
+five Detekt reports and the APKs apply to identical runtime sources. The APKs
+use development signing. Personal tasks, signed installation and production
+acceptance remain open.
+
 **29 November 2026 — VPS host and diary relay scenarios.**
 The [VPS recipe](docs/deploy.md#a-single-host-on-selectel-or-ruvds) covers
 one host, private PostgreSQL, HTTP/2 through Caddy, migration, webhook and
@@ -2755,7 +2770,7 @@ The gates, both halves (`CLAUDE.md` requires running both if you touched both):
 cd server  && ruff check app tests scripts migrations   # clean
 cd server  && pytest -q -n auto                          # 3916 tests, ~15 min on the last Windows run
 cd server  && python -m mypy                             # clean, 242 modules
-cd android && ./gradlew test                             # 2228 tests across the six modules
+cd android && ./gradlew test                             # 2229 tests across the six modules
 cd android && ./gradlew detekt                           # no findings beyond the module baselines
 cd android && ./gradlew assembleDebug assembleRelease    # both assembles
 ```

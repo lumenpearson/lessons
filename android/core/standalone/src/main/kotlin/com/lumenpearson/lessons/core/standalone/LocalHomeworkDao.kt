@@ -8,6 +8,7 @@ import androidx.room.Index
 import androidx.room.Insert
 import androidx.room.PrimaryKey
 import androidx.room.Query
+import androidx.room.Update
 import java.time.LocalDate
 
 @Entity(
@@ -34,15 +35,30 @@ internal interface LocalHomeworkDao {
 
     @Query(
         "SELECT EXISTS(SELECT 1 FROM authored_homework " +
-            "WHERE classSlot = 1 AND dateEpoch = :date AND subjectKey = :key)",
+            "WHERE classSlot = 1 AND dateEpoch = :date AND subjectKey = :key AND id != :exceptId)",
     )
-    suspend fun exists(date: Long, key: String): Boolean
+    suspend fun exists(date: Long, key: String, exceptId: Long): Boolean
 
     @Insert
     suspend fun insert(row: HomeworkRow)
+
+    @Query("SELECT EXISTS(SELECT 1 FROM authored_homework WHERE classSlot = 1 AND id = :id)")
+    suspend fun contains(id: Long): Boolean
+
+    @Update
+    suspend fun update(row: HomeworkRow)
+
+    @Query("DELETE FROM authored_homework WHERE classSlot = 1 AND id = :id")
+    suspend fun delete(id: Long): Int
 }
 
 internal fun homeworkSubjectKey(subject: String): String = UCharacter.foldCase(subject.normalizedSubject(), true)
+
+internal suspend fun HomeworkRow.withPreferredSubject(template: LocalTemplateDao): HomeworkRow {
+    val known = template.subjects().firstOrNull { homeworkSubjectKey(it.name) == subjectKey }?.name
+    val preferred = known ?: template.entries().firstOrNull { homeworkSubjectKey(it.subject) == subjectKey }?.subject
+    return copy(subject = preferred ?: subject)
+}
 
 internal fun LocalHomeworkDraft.row(): HomeworkRow? {
     val cleanedSubject = subject.normalizedSubject()

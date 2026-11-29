@@ -1099,9 +1099,9 @@ with the host.
 
 ## Testing
 
-3916 tests on the server, 2228 on Android; `pytest -q -n auto` and `./gradlew test`, both
+3916 tests on the server, 2229 on Android; `pytest -q -n auto` and `./gradlew test`, both
 offline, both in CI. Android covers `:core:model` 150, `:core:data` 998,
-`:core:designsystem` 205, `:core:standalone` 8,
+`:core:designsystem` 205, `:core:standalone` 9,
 `:widget` 130 and `:app` 737 (#325, #777).
 
 The table below is the load-bearing part of that rather than the whole of it:

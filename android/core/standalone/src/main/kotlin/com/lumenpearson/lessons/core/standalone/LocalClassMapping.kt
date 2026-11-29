@@ -63,6 +63,10 @@ internal fun LocalClassSnapshot.editRows(): EditRows = EditRows(
     },
 )
 
+internal suspend fun LocalClassDatabase.authored(row: LocalClassRow): AuthoredLocalClass = row.authored(
+    templateDao().readRows(), editsDao().readRows(), homeworkDao().read(),
+)
+
 internal fun LocalClassRow.authored(
     template: TemplateRows,
     edits: EditRows,

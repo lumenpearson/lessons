@@ -49,6 +49,10 @@
     <string name="standalone_terms_calendar_effect">Recurring lessons appear only within the entered terms. You can leave unused terms blank.</string>
     <string name="standalone_day_actions">Day actions</string>
     <string name="standalone_add_homework">Add assignment</string>
+    <string name="standalone_edit_homework">Edit assignment</string>
+    <string name="standalone_remove_homework">Remove assignment</string>
+    <string name="standalone_remove_homework_detail">Remove the assignment for %1$s?</string>
+    <string name="standalone_homework_conflict">The day has changed. Reopen the actions for this day.</string>
     <string name="standalone_homework_invalid">Check the subject and text. Each subject can have one assignment per day.</string>
     <string name="standalone_homework_alert_description">Evening reminder for assignments due tomorrow, when there are lessons.</string>
 </resources>
