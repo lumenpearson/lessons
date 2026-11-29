@@ -16,7 +16,12 @@ SKIPPED_JOBS = {
     "ci": "Aggregates remote job results; there is no equivalent local remote-results gate.",
     "console": "The console's own tests; never recursively launch the console suite.",
 }
-SKIPPED_STEPS = {("host", "The host's log"): "Owned Runner streams the Host output instead of reading CI's background log file."}
+SKIPPED_STEPS = {
+    ("host", "The host's log"): "Owned Runner streams the Host output instead of reading CI's background log file.",
+    ("server", "Check v1 OpenAPI compatibility"): (
+        "GitHub supplies the pull request event and exact base revision. Local pytest checks snapshot freshness."
+    ),
+}
 
 
 def inventory(root: Path) -> dict:

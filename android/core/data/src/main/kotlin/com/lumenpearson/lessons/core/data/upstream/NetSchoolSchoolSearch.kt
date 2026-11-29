@@ -134,7 +134,8 @@ internal class NetSchoolSchoolSearch(
                 ?: return@mapNotNull null
             val name = UpstreamJson.string(row["name"])?.trim()?.takeIf { it.isNotEmpty() }
                 ?: return@mapNotNull null
-            val address = UpstreamJson.string(row["addressString"])?.trim()?.takeIf { it.isNotEmpty() }
+            val address = UpstreamJson.string(row["address"])?.trim()?.takeIf { it.isNotEmpty() }
+                ?: UpstreamJson.string(row["addressString"])?.trim()?.takeIf { it.isNotEmpty() }
             DiarySchool(id = id, name = name, address = address)
         }
     }

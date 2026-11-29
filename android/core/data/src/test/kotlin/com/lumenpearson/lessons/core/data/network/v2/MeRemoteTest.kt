@@ -52,6 +52,62 @@ class MeRemoteTest(private val transport: String) {
     }
 
     @Test
+    fun `an absent code after a concurrent link rereads the same device`() = runBlocking {
+        V2BindingFixture(transport).use { fixture ->
+            unlinked(fixture)
+            fixture.success("{}", CreateLinkCodeResponse.getDefaultInstance())
+            fixture.success(
+                """{"me":{"deviceName":" linked phone ","linked":true,"role":"ROLE_OWNER","canEdit":true}}""",
+                GetMeResponse.newBuilder().setMe(Me.newBuilder().setDeviceName(" linked phone ")
+                    .setLinked(true).setRole(Role.ROLE_OWNER).setCanEdit(true)).build(),
+            )
+            assertEquals(DeviceLink("linked phone", true, ClassRole.OWNER, true, null, null),
+                repository(fixture).refresh().getOrNull())
+            assertCalls(fixture, listOf("GET" to "me", "POST" to "me/linkCodes", "GET" to "me"),
+                listOf("GetMe", "CreateLinkCode", "GetMe"))
+        }
+    }
+
+    @Test
+    fun `a present but blank code is malformed without an extra GetMe`() = runBlocking {
+        V2BindingFixture(transport).use { fixture ->
+            unlinked(fixture)
+            fixture.success("""{"linkCode":{"code":" "}}""",
+                CreateLinkCodeResponse.newBuilder().setLinkCode(LinkCode.newBuilder().setCode(" ")).build())
+            assertTrue(repository(fixture).refresh().exceptionOrNull() is RemoteError)
+            assertCalls(fixture, listOf("GET" to "me", "POST" to "me/linkCodes"),
+                listOf("GetMe", "CreateLinkCode"))
+        }
+    }
+
+    @Test
+    fun `a reconciliation that still finds no link fails without issuing another code`() = runBlocking {
+        V2BindingFixture(transport).use { fixture ->
+            unlinked(fixture)
+            fixture.success("{}", CreateLinkCodeResponse.getDefaultInstance())
+            unlinked(fixture)
+            assertTrue(repository(fixture).refresh().exceptionOrNull() is RemoteError)
+            assertCalls(fixture, listOf("GET" to "me", "POST" to "me/linkCodes", "GET" to "me"),
+                listOf("GetMe", "CreateLinkCode", "GetMe"))
+        }
+    }
+
+    @Test
+    fun `a changed membership before reconciliation never receives the third call`() = runBlocking {
+        V2BindingFixture(transport).use { fixture ->
+            unlinked(fixture)
+            fixture.success("{}", CreateLinkCodeResponse.getDefaultInstance())
+            var responses = 0
+            fixture.afterResponse = {
+                if (++responses == 2) fixture.credentials = fixture.credentials.copy(classToken = "replacement")
+            }
+            assertTrue(repository(fixture).refresh().exceptionOrNull() is IOException)
+            assertCalls(fixture, listOf("GET" to "me", "POST" to "me/linkCodes"),
+                listOf("GetMe", "CreateLinkCode"))
+        }
+    }
+
+    @Test
     fun `unlink uses its returned Me and obtains the replacement code explicitly`() = runBlocking {
         V2BindingFixture(transport).use { fixture ->
             fixture.success("""{"me":{"deviceName":"phone"}}""",
@@ -113,6 +169,11 @@ class MeRemoteTest(private val transport: String) {
     private fun repository(fixture: V2BindingFixture) = DeviceLinkRepositoryImpl(
         remote = fixture.me,
         ioDispatcher = Dispatchers.Unconfined,
+    )
+
+    private fun unlinked(fixture: V2BindingFixture) = fixture.success(
+        """{"me":{"deviceName":"phone"}}""",
+        GetMeResponse.newBuilder().setMe(Me.newBuilder().setDeviceName("phone")).build(),
     )
 
     private fun assertCalls(

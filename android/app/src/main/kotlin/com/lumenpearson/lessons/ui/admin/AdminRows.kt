@@ -202,8 +202,11 @@ private fun ManagementRows(role: ClassRole?) {
         }
 
         ManagementScreen.LOG -> {
-            LoadOnOpen(viewModel) { viewModel.loadLog() }
-            LogSheet(state = state, viewModel = viewModel, onDismiss = { open = null })
+            LoadOnOpen(viewModel) { viewModel.openLog() }
+            LogSheet(state = state, viewModel = viewModel, onDismiss = {
+                viewModel.closeLog()
+                open = null
+            })
         }
 
         ManagementScreen.STATS -> {

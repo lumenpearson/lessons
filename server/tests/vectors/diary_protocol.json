@@ -140,7 +140,28 @@
    ],
    "cases": [
     {"body": [{"id": 1, "name": "Школа № 5", "addressString": "ул. Ленина, 1"}, {"id": true, "name": "x"}, {"id": "5", "name": "y"}, {"id": 2}], "expect": [{"id": 1, "name": "Школа № 5", "address": "ул. Ленина, 1"}]},
-    {"body": [{"id": 3, "name": "  Лицей № 2  ", "addressString": "  "}, {"id": 4, "name": "   "}, {"id": 5, "name": 7}, {"id": 6.0, "name": "z"}, "row"], "expect": [{"id": 3, "name": "Лицей № 2", "address": null}]},
+    {
+     "body": [
+      {"id": 3, "name": "  Лицей № 2  ", "address": "  ", "addressString": "  "},
+      {"id": 4, "name": "   "},
+      {"id": 5, "name": 7},
+      {"id": 6.0, "name": "z"},
+      "row",
+      {"id": 7, "name": "Школа № 7", "address": " ул. Мира, 3 ", "addressString": "старый адрес"},
+      {"id": 8, "name": "Школа № 8", "address": "  ", "addressString": " ул. Мира, 4 "},
+      {"id": 9, "name": "Школа № 9", "address": 17, "addressString": "ул. Мира, 5"},
+      {"id": 10, "name": "Школа № 10", "address": null, "addressString": "ул. Мира, 6"},
+      {"id": 11, "name": "Школа № 11", "address": " ул. Мира, 7 ", "ogrn": "0000000000000"}
+     ],
+     "expect": [
+      {"id": 3, "name": "Лицей № 2", "address": null},
+      {"id": 7, "name": "Школа № 7", "address": "ул. Мира, 3"},
+      {"id": 8, "name": "Школа № 8", "address": "ул. Мира, 4"},
+      {"id": 9, "name": "Школа № 9", "address": "ул. Мира, 5"},
+      {"id": 10, "name": "Школа № 10", "address": "ул. Мира, 6"},
+      {"id": 11, "name": "Школа № 11", "address": "ул. Мира, 7"}
+     ]
+    },
     {"body": {"error": 1}, "expect": "unexpected"}
    ]
   }

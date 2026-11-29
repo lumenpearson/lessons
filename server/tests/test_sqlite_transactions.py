@@ -2,8 +2,7 @@
 
 The suite and a local development server run on SQLite; production runs on
 Postgres, and ``app/db.py`` is where the two are kept agreeing on whatever the
-code depends on. These tests hold the two places where the driver's own
-transaction handling did not.
+code depends on. These tests hold the transaction behavior the app relies on.
 
 pysqlite, and aiosqlite over it, begins a transaction before an INSERT, an
 UPDATE or a DELETE and before nothing else. A ``SAVEPOINT`` sent while no
@@ -37,18 +36,22 @@ before the sweep.
 
 from __future__ import annotations
 
+import sqlite3
+from contextlib import closing
 from datetime import UTC, datetime, time, timedelta
 from types import SimpleNamespace
 from typing import Any
 
 import httpx
+import pytest
 from aiogram.fsm.storage.base import StorageKey
 from sqlalchemy import func, select
+from sqlalchemy.exc import OperationalError
 
 from app.api import cron
 from app.bot.middlewares import ContextMiddleware
 from app.config import Settings, get_settings
-from app.db import SessionLocal
+from app.db import SessionLocal, engine
 from app.fsm_storage import DatabaseStorage, FsmRecord
 from app.main import app
 from app.models import AuditEntry, BotUser, DeviceToken, ReminderSettings, Role
@@ -88,6 +91,51 @@ async def test_a_rollback_takes_back_a_savepoint_that_opened_the_transaction(
 
     await session.rollback()
     assert await _committed(stored) is None, "a rollback kept a savepoint's write"
+
+
+@pytest.mark.parametrize("explicit_rollback", [True, False], ids=["rollback", "context-close"])
+async def test_a_refused_commit_cannot_leak_into_a_reused_sqlite_connection(
+    school_class, explicit_rollback
+) -> None:
+    if engine.dialect.name != "sqlite":
+        pytest.skip("SQLite's rollback-journal lock is needed")
+    database = engine.url.database
+    assert database is not None
+    refused = hash_token("refused-commit")
+    unrelated = hash_token("unrelated-commit")
+
+    # The raw reader takes no slot in the app pool. With an empty pool the
+    # next session must receive the writer's connection.
+    await engine.dispose()
+    try:
+        with closing(sqlite3.connect(database, timeout=0)) as reader:
+            async with SessionLocal() as failed:
+                connection = await failed.connection()
+                await connection.exec_driver_sql("PRAGMA journal_mode=DELETE")
+                await connection.exec_driver_sql("PRAGMA busy_timeout=0")
+                driver = (await connection.get_raw_connection()).driver_connection
+
+                reader.execute("BEGIN")
+                reader.execute("SELECT id FROM device_tokens").fetchall()
+                failed.add(DeviceToken(token_hash=refused, class_id=school_class.id))
+                await failed.flush()
+                with pytest.raises(OperationalError, match="database is locked"):
+                    await failed.commit()
+                if explicit_rollback:
+                    await failed.rollback()
+            reader.rollback()
+
+            async with SessionLocal() as fresh:
+                connection = await fresh.connection()
+                assert (await connection.get_raw_connection()).driver_connection is driver
+                fresh.add(DeviceToken(token_hash=unrelated, class_id=school_class.id))
+                await fresh.commit()
+
+            stored = reader.execute("SELECT token_hash FROM device_tokens").fetchall()
+            assert stored == [(unrelated,)]
+    finally:
+        # Drop the connection whose busy timeout the test shortened.
+        await engine.dispose()
 
 
 async def test_an_update_s_conversation_is_written_after_the_middleware_has_read(

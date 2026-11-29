@@ -4,6 +4,8 @@ on:
   push:
     branches: [master, dev]
   pull_request:
+    # The v1 compatibility declaration is part of the PR body.
+    types: [opened, reopened, synchronize, edited]
   # Lets you build from the Actions tab without pushing anything.
   workflow_dispatch:
 
@@ -225,6 +227,8 @@ jobs:
         working-directory: server
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
@@ -256,6 +260,9 @@ jobs:
       # on a laptop.
       - name: Type check
         run: python -m mypy
+      - name: Check v1 OpenAPI compatibility
+        if: github.event_name == 'pull_request'
+        run: python -m scripts.check_openapi_v1 --pull-request
       # `-n auto`, because this step was the whole run. It was twelve and a
       # half minutes of a twenty-one minute CI run and is now three and a
       # half: that started as a bill to cut and stayed for the feedback. The

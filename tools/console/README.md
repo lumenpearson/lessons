@@ -91,6 +91,10 @@ for pyvoy and hypercorn; a single backend is not a matrix pass. Local isolated c
 absolute test/config paths and private reports replace CI's background process and
 log-file shell mechanics. The CI inventory records those equivalents explicitly.
 
+GitHub's v1 OpenAPI comparison uses the pull request event and its exact base
+revision. The local server suite checks that the stored snapshot matches the
+current application.
+
 Signing status runs only the safe `:app:releaseSigningStatus` task through the heavy
 queue. It reports presence and missing setting names, never credentials or paths.
 The action captures a safe immutable string from the already-resolved four signing
