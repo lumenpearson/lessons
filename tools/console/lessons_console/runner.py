@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
+from lessons_console.artifacts import FLAVORS, VARIANTS, metadata_path
 from lessons_console.locking import MachineLock, WindowsJob
 from lessons_console.redaction import Redactor
 from lessons_console.tasks import Task, resolve
@@ -172,10 +173,10 @@ class Runner:
                 elif process.returncode:
                     run.state = "failed"
                 elif run.task.key == "android.build" and not all(
-                    list((self.root / f"android/app/build/outputs/apk/{variant}").glob("*.apk"))
-                    for variant in ("debug", "release")
+                    any((self.root / metadata_path(flavor, variant)).parent.glob("*.apk"))
+                    for flavor in FLAVORS for variant in VARIANTS
                 ):
-                    self.emit(run, "Build reported success but one or both APK outputs are missing.", stream)
+                    self.emit(run, "Build reported success but expected APK outputs are missing.", stream)
                     run.state = "failed"
                 else:
                     run.state = "passed"

@@ -18,7 +18,7 @@ is on the screen.
 Three deliverables in one repository:
 
 ```
-android/     Kotlin / Compose / Glance, five Gradle modules; logo/ beside them holds
+android/     Kotlin / Compose / Glance, six Gradle modules; logo/ beside them holds
              the logo's generators, which write the launcher icons into
              app/src/main/res (its README says how)
 server/      FastAPI + aiogram in one process, one database, Alembic migrations
@@ -72,7 +72,7 @@ Server, from `server/`:
   `conftest.py` refuses to start when it would (#312)
 - **`ruff check app tests scripts migrations`** — exactly what CI lints; `ruff check .` from
   `server/` covers the same tree
-- **`pytest -q -n auto`** — 3910 tests, six of them skipped unless a
+- **`pytest -q -n auto`** — 3916 tests, six of them skipped unless a
   host is running (`-m host`, CI's «Host» job), plus eleven PostgreSQL-only lock
   checks skipped on SQLite, and **the exact command
   CI runs**. Not `python -m pytest`, which is what this line used to say: the `-m`
@@ -119,11 +119,11 @@ v2 contract and Buf»; the binary never enters the repository):
 
 Android, from `android/`:
 
-- **`./gradlew test`** — all JVM unit tests across the five modules
+- **`./gradlew test`** — all JVM unit tests across the six modules
 - `./gradlew :core:model:test --tests '*ScheduleEngineTest*'` — one module, one class
 - **`./gradlew assembleDebug`** and **`./gradlew assembleRelease`** — CI builds both on every
   push, because R8 and resource shrinking are where "worked in debug" stops being true
-- **`./gradlew detekt`** — static analysis of the Kotlin in all five modules (#210), without
+- **`./gradlew detekt`** — static analysis of the Kotlin in all six modules (#210), without
   type resolution; fails on any finding the module's `detekt-baseline.xml` does not hold.
   Fix a new finding, or `@Suppress` it in place with the reason — the baseline is the past
 - **`python ../server/scripts/check_test_counts.py android --root .`** — compare the completed

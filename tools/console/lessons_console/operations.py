@@ -110,14 +110,19 @@ def operate(key: str, root: Path, supplied: dict, device=None, fetch=None) -> di
     if key == "android.selected":
         from dataclasses import replace
 
-        from lessons_console.artifacts import snapshot
+        from lessons_console.artifacts import selection, snapshot
         from lessons_console.tasks import BY_KEY, resolve
-        variant = values["variant"]
-        task = replace(BY_KEY["android.build"], argv=("./gradlew", ":app:assemble" + variant.title()))
+        transport, variant = values["transport"], values["variant"]
+        flavor = selection(transport, variant)
+        task = replace(BY_KEY["android.build"], argv=("./gradlew", f":app:assemble{flavor.title()}{variant.title()}"))
         argv, cwd, env = resolve(task, root)
-        env.update(LESSONS_TRANSPORT=values["transport"], LESSONS_APP_STREAMING="false")
+        env["LESSONS_APP_STREAMING"] = "false"
+        if transport == "none":
+            env.pop("LESSONS_TRANSPORT", None)
+        else:
+            env["LESSONS_TRANSPORT"] = transport
         subprocess.run(argv, cwd=cwd, env=env, check=True)
-        return snapshot(root, values["transport"], variant)
+        return snapshot(root, transport, variant)
     if key == "host.prepare":
         from lessons_console.host import prepare
         prepare(root)

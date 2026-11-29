@@ -12,7 +12,7 @@ import org.junit.Test
  * chain in `WidgetTickScheduler.reschedule` — go through `Graph`, from a
  * suspend function that needs a `Context` and from a broadcast handler; neither
  * can be handed a repository by a JVM test, so nothing else can notice if one
- * of them goes back to `snapshot()`. `BoundedSnapshotParityTest` proves the
+ * of them switches away from the bounded callback. `BoundedSnapshotParityTest` proves the
  * bounded reading answers the same thing, and this proves that is the reading
  * in use.
  *
@@ -66,9 +66,25 @@ class BoundedCacheReadTest {
      */
     @Test
     fun `both call sites read the bounded window`() {
-        val bounded = sources.filter {
-            it.readText().contains("timetableRepository.snapshotAroundToday()")
+        val bounded = sources.filter { file ->
+            val source = file.readText()
+            "Graph.backgroundTimetable(" in source &&
+                ("timetableReads.snapshotAroundToday)" in source ||
+                    "Graph.backgroundTimetable(appContext).snapshotAroundToday()" in source)
         }
+        val scheduler = sources.single { it.name == "WidgetTickScheduler.kt" }.readText()
+        assertTrue(
+            "Widget re-arming must suspend while the bounded projection runs.",
+            "suspend fun reschedule(" in scheduler && "runBlocking" !in scheduler,
+        )
+        val standardGraph = File(
+            "../core/data/src/main/kotlin/com/lumenpearson/lessons/core/data/di/Graph.kt",
+        ).readText()
+
+        assertTrue(
+            "The standard background widget callback must read the bounded window.",
+            "snapshotAroundToday = { standard.timetableRepository.snapshotAroundToday() }" in standardGraph,
+        )
 
         assertEquals(
             "expected the render and the tick scheduler, found ${bounded.map { it.name }}",

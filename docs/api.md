@@ -1767,6 +1767,13 @@ page answers differently there but three things.
   of an hour on Linux's defaults, by calculation — or until the same token opens a new
   stream, which ends the old one.
 
+The Android app subscribes from the started class home in a gRPC build with app
+streaming enabled. The subscription follows the active class, device token and
+server address. A new revision is acknowledged locally when the timetable refresh
+succeeds. A transient transport or refresh failure backs off, and a clean
+completion ends the subscription for that foreground lifetime. See
+[the app's transport settings](build.md#choosing-the-apps-transport).
+
 ### What REST adds
 
 - **Statuses.** A success is `200` with the `<Method>Response` as canonical JSON, except the

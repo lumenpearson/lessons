@@ -31,11 +31,12 @@ matches this checkout's expected revision. An unavailable database, a missing
 schema or a refused request remains visible as such. This tab does not deploy,
 migrate, sign in to Vercel or follow redirects.
 
-Build also offers an explicit REST/Connect debug/release APK selection. The
-selected build forces streaming off and retains the APK, AGP metadata and hashes
-before releasing the build queue. Device can select that retained result. Native
-gRPC and streaming remain unavailable until the foreground 5c lifecycle is
-accepted in the console's source revision.
+Build can produce a standard REST or Connect APK or a standalone APK with
+a local class. Each selection targets a single debug or release task, disables
+streaming and retains the APK, AGP metadata and hashes before releasing the
+queue. Device can select the retained result. The console does not offer native
+gRPC or streaming. The manual transport options below apply to the standard
+flavor.
 
 Prepare Host installs CI's current host locks and extras in this checkout's
 verified server environment. Start launches one chosen backend from a private
@@ -218,9 +219,15 @@ This source capability does not by itself prove signed-device or family acceptan
 
 `-Plessons.streaming=true`, or `LESSONS_APP_STREAMING=true`, is accepted only
 with `grpc`; an invalid transport, boolean or combination fails configuration.
-The host's `LESSONS_STREAMING` never selects app streaming. Stage 5a accepts
-and carries the app flag, but host streaming acceptance and WatchClass belong
-to stage 5c.
+The host's `LESSONS_STREAMING` never selects app streaming. With this flag,
+stage 5c collects WatchClass only while the class home is started. A changed
+revision refreshes the existing schedule cache; equal heartbeats do not.
+Stopping the home or changing its server/class/token cancels the subscription.
+A clean server end stays ended until another foreground/owner lifetime; a
+transient connection or refresh failure uses bounded cancellable backoff.
+Neither the widget nor a background worker starts a watch. Local cleartext
+HTTP/2 uses prior knowledge; release cleartext policy still applies. A production
+TLS gRPC host, signed-device stream and family rollout need separate evidence.
 
 The Application passes those constants and `BuildConfig.VERSION_CODE` to the
 process graph, including when a worker initializes it first. The shared server
@@ -260,9 +267,10 @@ never reaches a CI build, because the workflow passes its own.
 The opt-in **lessons-native-check** artifact contains only the test APK and a
 receipt binding its hash, the main APK's hash, version code, source commit and
 common signing certificate. The main APK remains in **lessons-apk**. The native
-path forces Connect without app streaming, uses `-Plessons.nativeCheck=true` to
-target release rather than debug, and processes the test APK with the tested
-app's R8 mapping. It adds no production test entry point or codec keep rule.
+path selects `:app:assembleStandardRelease` and
+`:app:assembleStandardReleaseAndroidTest`. It forces Connect with streaming
+disabled and uses `-Plessons.nativeCheck=true` to process the test APK with the
+tested app's R8 mapping. It adds no production test entry point or codec keep rule.
 Its complete JVM `test` gate runs first without that property; a second Gradle
 invocation applies it only to APK packaging. Otherwise release-target manifest
 selection hides Compose's debug host activity from Robolectric (#737). A failed
@@ -902,9 +910,16 @@ describe what this code does and were never reviewed by a lawyer.
 
 ```bash
 cd android
-./gradlew assembleDebug     # app/build/outputs/apk/debug/
-./gradlew assembleRelease   # app/build/outputs/apk/release/
+./gradlew :app:assembleStandardDebug      # app/build/outputs/apk/standard/debug/
+./gradlew :app:assembleStandardRelease    # app/build/outputs/apk/standard/release/
+./gradlew :app:assembleStandaloneDebug    # app/build/outputs/apk/standalone/debug/
+./gradlew :app:assembleStandaloneRelease  # app/build/outputs/apk/standalone/release/
 ```
+
+The aggregate `assembleDebug` and `assembleRelease` tasks build both flavors.
+The APK workflow publishes the standard app under the existing names
+`app-debug.apk` and `app-release.apk`, and publishes the release-target test
+under `app-release-androidTest.apk` in its separate native-check artifact.
 
 To sign locally with your own key, put this in `~/.gradle/gradle.properties` (a file
 outside the repository, where secrets usually go). **Once it holds these, it holds the

@@ -19,27 +19,31 @@ from lessons_console.runner import Run, Runner
 from lessons_console.tasks import BY_KEY, bind
 
 
-def agp(root):
-    directory = root / "android/app/build/outputs/apk/release"
+def agp(root, flavor):
+    directory = root / f"android/app/build/outputs/apk/{flavor}/release"
+    application = "com.lumenpearson.lessons"
+    if flavor == "standalone":
+        application += ".standalone"
     directory.mkdir(parents=True)
     (directory / "app.apk").write_bytes(b"selected-apk-bytes")
     (directory / "output-metadata.json").write_text(json.dumps({"artifactType": {"type": "APK"},
-        "applicationId": "com.example.lessons", "elements": [{"outputFile": "app.apk", "filters": [], "versionCode": 9}]}))
+        "applicationId": application, "elements": [{"outputFile": "app.apk", "filters": [], "versionCode": 9}]}))
+    return directory / "app.apk"
 
 
-def test_selected_build_overrides_both_flags_and_retains_own_snapshot(tmp_path, monkeypatch):
-    agp(tmp_path)
+@pytest.mark.parametrize(("transport", "flavor"), [("rest", "standard"), ("none", "standalone")])
+def test_selected_build_overrides_both_flags_and_retains_own_snapshot(tmp_path, monkeypatch, transport, flavor):
+    original = agp(tmp_path, flavor)
     monkeypatch.setenv("LESSONS_TRANSPORT", "grpc")
     monkeypatch.setenv("LESSONS_APP_STREAMING", "true")
     monkeypatch.setattr("lessons_console.tasks.jdk21", lambda root: tmp_path / "jdk")
     calls = []
     monkeypatch.setattr("lessons_console.operations.subprocess.run", lambda argv, **kwargs: calls.append((argv, kwargs)))
-    result = operate("android.selected", tmp_path, {"transport": "rest", "variant": "release"})
+    result = operate("android.selected", tmp_path, {"transport": transport, "variant": "release"})
     argv, arguments = calls[0]
-    assert ":app:assembleRelease" in argv and "test" not in argv and "--no-daemon" in argv
-    assert arguments["env"]["LESSONS_TRANSPORT"] == "rest"
+    assert f":app:assemble{flavor.title()}Release" in argv and "test" not in argv and "--no-daemon" in argv
+    assert arguments["env"].get("LESSONS_TRANSPORT") == (None if transport == "none" else transport)
     assert arguments["env"]["LESSONS_APP_STREAMING"] == "false"
-    original = tmp_path / "android/app/build/outputs/apk/release/app.apk"
     original.write_bytes(b"later-build")
     retained = candidate(tmp_path, result["metadata"])
     assert retained.apk.read_bytes() == b"selected-apk-bytes"

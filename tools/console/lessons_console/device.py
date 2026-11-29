@@ -11,6 +11,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
+from lessons_console.artifacts import TRANSPORTS, VARIANTS
 from lessons_console.deploy import Refusal
 from lessons_console.environment import jdk21
 
@@ -94,7 +95,7 @@ def candidate(root: Path, relative: str) -> Candidate:
         digest = hashlib.sha256(apk.read_bytes()).hexdigest()
         if captured:
             receipt = json.loads((metadata.parent / "selection.json").read_text(encoding="utf-8"))
-            if (receipt.get("transport") not in {"rest", "connect"} or receipt.get("variant") not in {"debug", "release"}
+            if (receipt.get("transport") not in TRANSPORTS or receipt.get("variant") not in VARIANTS
                     or receipt.get("sha256") != digest or receipt.get("metadata_sha256") != hashlib.sha256(metadata.read_bytes()).hexdigest()):
                 raise Refusal("Selected APK snapshot no longer matches its capture receipt.")
     except (OSError, KeyError, TypeError, ValueError) as error:

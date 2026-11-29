@@ -6,6 +6,180 @@ place without reopening or redoing anything.
 What every batch before the last two added is in [docs/history.md](docs/history.md),
 newest first.
 
+**29 November 2026 — Combined Console, Android transport and standalone delivery.**
+The current delivery candidate in [#786](https://github.com/lumenpearson/lessons/pull/786)
+combines Console 6c and its Stop-race correction (#784, #785, #787) with the
+reviewed Android 5c, shared schedule resolver, authored Room store and standalone
+calendar, homework and personal-task work. The controlled source handoff is
+`b0ec0918`; the Console correction is `c16ece2`. Later work in the source owner's
+checkout is separate and must not enter this candidate.
+
+Android, server and shared runtime inputs match the accepted source cohort.
+The retained final Android check passed 2,232 unique JVM cases across six modules,
+both assemblies for standard and standalone, six Detekt reports and the report
+count check. The full server report contains 3,899 passes and 17 expected skips;
+Ruff and mypy passed. Two exported Room schemas acquired CRLF during checkout;
+their contents were equal and their bytes were restored to the frozen LF inputs.
+The final composed Console suite passed all 59 cases in 21.76 seconds and locked
+offline Ruff passed. Both owned command jobs ended with no pending operations;
+all 34 frozen inputs still matched. Independent final composition review found
+no P1/P2 blocker, including the flavor/build interfaces, migration chain and
+Host Stop/check ownership. Exact-head CI, dev/master promotion and new-source
+production observation remain delivery gates; record their actual results in
+this batch's PR description.
+
+The predecessor is delivered: #783 merged as master `13d7200`, whose push CI
+passed all nine jobs. Production source and all four aliases were checked, eight
+health/warmup requests passed, and deployment/project runtime queries both
+returned zero errors and fatals for the same fixed 30-minute window on
+29 November. The legacy alias was repaired once with independent readback.
+Main accepted that evidence and owns #769, #771 and #776 closeout. Earlier dated
+notes below describe consumed attempts and are superseded by these receipts.
+
+The VPS recipe (#407) is written and reviewed; a live VPS trial is still a
+programme acceptance step. Native streaming/device acceptance (#770), Console
+Host/device acceptance (#782), standalone signed installation and remaining
+reminder/diary scenarios (#409), relay provider evidence (#408), family trials
+and v1 retirement remain open. The locally built APKs use development signing.
+No production or installed-device acceptance is inferred from builds or tests.
+
+**29 November 2026 — Personal tasks from standalone homework.**
+From the calendar day actions, choose a homework assignment to create a
+personal task with an editable title, notes and due date. The save checks
+the selected assignment and its class revision. Editing a task preserves
+its homework reference. Removing the homework clears the reference and
+keeps the task, with its own revision and notes.
+
+The additive Room 3→4 migration keeps existing entries and the task ID
+sequence while adding the optional indexed reference.
+Independent review checked stale editors and confirmed that the regression
+covers link retention across edit and reopen, and detachment on removal.
+The complete Android check passed 2,232 unique JVM cases, Detekt and both
+assemblies. Device acceptance, task reminders and the diary remain open under
+[#409](https://github.com/lumenpearson/lessons/issues/409).
+
+**29 November 2026 — Dated lesson substitutions.**
+The standalone calendar offers changes for the selected date and bell period.
+A user can replace or cancel an existing lesson, add one to an empty slot,
+or reset the saved change. An authored change can still be reset after a
+day becomes a holiday or its bell period is removed. The class revision
+guards the transaction. The recurring editor points to the first dated
+dependency if removing a recurring lesson would make that edit invalid.
+
+Independent review confirmed revision and modal ownership. The new JVM
+case exercises the chosen bells, replacement, cancellation, addition,
+and reset on a day off. Five shared schedule fixtures still pass. The
+complete Android run passed 2,231 unique cases across all six modules,
+Detekt and both assemblies. Room stays at schema 3. Installed-device
+and production acceptance remain open under
+[#409](https://github.com/lumenpearson/lessons/issues/409).
+
+**29 November 2026 — Personal tasks in standalone.**
+[#409](https://github.com/lumenpearson/lessons/issues/409) now opens a
+personal task list from the local class. A task supports a title, notes,
+optional deadline and priority, completion, reopening, and confirmed removal.
+Open tasks sort by deadline and priority. Completed tasks can be shown
+in the same list. Row revisions protect a task from a stale editor without
+changing the timetable revision.
+
+Room 2→3 keeps the authored class and homework. An independent review and
+a Room upgrade test verified CRUD, order, stable IDs, and completion after
+reopening the database. The final Android run passed 2,230 unique JVM cases
+across six modules, both assemblies and all six Detekt reports. The checks
+found authored task code only in the standalone APKs. They use the
+development key. Dated lesson substitutions, task reminders, assignment
+links, diary, signed installation and production acceptance remain open.
+
+**29 November 2026 — Edit and remove standalone assignments.**
+[#409](https://github.com/lumenpearson/lessons/issues/409) now opens existing
+assignments from the selected date. Editing keeps the Room row ID, and removal
+asks for confirmation. An outdated class revision or a missing assignment
+refuses the write. The Room schema stays at version 2.
+
+Independent review covered the standalone menu, modal ownership and the
+transaction that updates the dated row and revision. The full Android run
+passed 2,229 unique JVM cases and built debug and release APKs for both
+variants. A long line in the new test was the only Detekt finding. The
+corrected standalone module passed its nine JVM cases and Detekt. The other
+five Detekt reports and the APKs apply to identical runtime sources. The APKs
+use development signing. Personal tasks, signed installation and production
+acceptance remain open.
+
+**29 November 2026 — VPS host and diary relay scenarios.**
+The [VPS recipe](docs/deploy.md#a-single-host-on-selectel-or-ruvds) covers
+one host, private PostgreSQL, HTTP/2 through Caddy, migration, webhook and
+external cron. It keeps the reviewed master source as the release input
+and preserves the canonical database and queued bot updates at cutover.
+Docker Compose parsed the example without a daemon, and all three
+repository checks that read the deployment guide passed. A trial on
+Selectel or RUVDS remains open under [#407](https://github.com/lumenpearson/lessons/issues/407).
+
+The [reviewed relay plan](docs/specs/2026-11-28-diary-relay-plan.md) scopes
+[#408](https://github.com/lumenpearson/lessons/issues/408) to a verified
+phone enrolment and a Petersburg marks read. The first implementation needs
+redacted examples establishing the raw pupil and page/window contract.
+Provider and deployment acceptance are pending.
+
+**29 November 2026 — Homework in the standalone calendar.**
+The selected day offers a local assignment form. The Room 1→2 migration retains
+authored classes and schedules. Assignments use a stable ID, and a subject has
+one assignment per date after Unicode whitespace and case normalization. The
+class revision changes in the same transaction. Calendar and widget projections
+retain homework on days without lessons and on the next school day. The local
+reminder describes its school-day condition.
+
+The focused migration check passed eight cases, including reopen, stale writes
+and duplicate refusal. The reviewed integrated candidate passed 2,228 unique
+Android cases, both assemblies and Detekt. APK identities and the local DEX
+split were checked. Server and console sources are identical to their checked
+standalone base. The APKs use development signing. Installed-device checks,
+editing and removing assignments, personal tasks and diary remain open under
+[#409](https://github.com/lumenpearson/lessons/issues/409).
+
+**29 November 2026 — Standalone local calendar and APK flavors.**
+The integrated candidate for [#409](https://github.com/lumenpearson/lessons/issues/409)
+adds local class creation and editing, recurring lessons with week parity,
+bell periods, school-year terms and date-specific day types and notes. The widget
+and notification planner read the same local schedule. Standalone has its own
+application ID and uses Room. The standard build retains its application ID,
+transport choices and signed artifact names.
+
+The complete server reports contain 3,899 passing cases and 17 skips. Ruff
+and mypy passed. The locked console checks passed Ruff and 58 tests. After
+independent review, widget re-arming suspends and only the server app may
+enqueue a sync. The final Android invocation passed all 2,227 JVM cases,
+both assemblies and Detekt. APK metadata and DEX confirm separate identities
+and that the standalone implementation ships only in its own flavor.
+The APKs use development signing. Installed and signed-device checks,
+homework, tasks and diary scenarios remain open.
+
+**29 November 2026 — Android transport 5c and authored local class storage.**
+[#770](https://github.com/lumenpearson/lessons/issues/770) implements foreground
+class watching over the native gRPC binding. The stream belongs to the active
+device and class. Foreground exit or ownership loss cancels it, heartbeat
+revisions are idempotent, and a new revision refreshes the owning schedule.
+The focused checks exercised actual HTTP/2, cancellation, reconnect and stale
+schedule ownership.
+
+[#777](https://github.com/lumenpearson/lessons/issues/777) adds versioned,
+revision-checked Room storage for authored local classes. The schema is exported
+and Room tests exercised reopen, rollback, stale writes and a missing migration.
+Five shared fixtures matched between the Python resolver and Kotlin projection.
+The app flavor, editors and console selection for [#409](https://github.com/lumenpearson/lessons/issues/409)
+are in a separate working draft.
+
+The combined 5c and Room source passed independent review. The complete local
+checks use Console 6c head `32540955` as their base. The server suite reported 3,898 passing and 17
+skipped, with Ruff and mypy clean. The Windows child process used Git Bash after
+an earlier full run selected the WSL launcher and failed 21 shell workflow
+cases. All 21 passed in the focused replay and in the corrective full suite.
+The Android invocation completed 2,227 unique JVM cases across six modules, both
+debug and release assemblies, and Detekt. Counts come from the completed reports.
+
+Publication follows the Console predecessor through dev and master. The local
+assembly used development signing. Signed-device proof, an installed Home/reopen
+run, a real streaming host, production and Project acceptance remain open.
+
 **26 November 2026 — Console 6b (#776): Device and Deploy implemented; delivery in progress.**
 The [approved console design](docs/specs/2026-10-05-build-console-design.md) and
 [6b plan](docs/specs/2026-11-26-build-console-6b-plan.md) govern this separate batch.
@@ -2689,10 +2863,10 @@ The gates, both halves (`CLAUDE.md` requires running both if you touched both):
 
 ```bash
 cd server  && ruff check app tests scripts migrations   # clean
-cd server  && pytest -q -n auto                          # 3910 tests, ~38 min on Windows
+cd server  && pytest -q -n auto                          # 3916 tests, ~15 min on the last Windows run
 cd server  && python -m mypy                             # clean, 242 modules
-cd android && ./gradlew test                             # 2202 tests across the five modules
-cd android && ./gradlew detekt                           # nothing beyond the five baselines
+cd android && ./gradlew test                             # 2232 tests across the six modules
+cd android && ./gradlew detekt                           # no findings beyond the module baselines
 cd android && ./gradlew assembleDebug assembleRelease    # both assembles
 ```
 
