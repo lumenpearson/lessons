@@ -17,35 +17,46 @@ import com.lumenpearson.lessons.core.standalone.AuthoredLocalClass
 import com.lumenpearson.lessons.core.standalone.LocalClassStore
 import java.time.LocalDate
 
-internal enum class LocalDayAction { EDIT_DAY, ADD_HOMEWORK, EDIT_HOMEWORK }
+internal enum class LocalDayAction { EDIT_DAY, EDIT_LESSONS, ADD_HOMEWORK, EDIT_HOMEWORK }
 
 @Composable
-internal fun LocalDayMenu(enabled: Boolean, hasHomework: Boolean, onAction: (LocalDayAction) -> Unit) {
+internal fun LocalDayMenu(
+    inSchoolYear: Boolean,
+    hasDatedEdits: Boolean,
+    hasHomework: Boolean,
+    onAction: (LocalDayAction) -> Unit,
+) {
+    val canEditLessons = inSchoolYear || hasDatedEdits
     var expanded by remember { mutableStateOf(false) }
     val choose = { action: LocalDayAction ->
         expanded = false
-        if (enabled) onAction(action)
+        onAction(action)
     }
     Box {
-        TextButton(onClick = { expanded = true }, enabled = enabled) {
+        TextButton(onClick = { expanded = true }, enabled = canEditLessons) {
             Text(correctedString(R.string.standalone_day_actions))
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(
                 text = { Text(correctedString(R.string.standalone_edit_date)) },
                 onClick = { choose(LocalDayAction.EDIT_DAY) },
-                enabled = enabled,
+                enabled = inSchoolYear,
+            )
+            DropdownMenuItem(
+                text = { Text(correctedString(R.string.standalone_dated_lessons)) },
+                onClick = { choose(LocalDayAction.EDIT_LESSONS) },
+                enabled = canEditLessons,
             )
             DropdownMenuItem(
                 text = { Text(correctedString(R.string.standalone_add_homework)) },
                 onClick = { choose(LocalDayAction.ADD_HOMEWORK) },
-                enabled = enabled,
+                enabled = inSchoolYear,
             )
             if (hasHomework) {
                 DropdownMenuItem(
                     text = { Text(correctedString(R.string.standalone_edit_homework)) },
                     onClick = { choose(LocalDayAction.EDIT_HOMEWORK) },
-                    enabled = enabled,
+                    enabled = inSchoolYear,
                 )
             }
         }
@@ -63,6 +74,7 @@ internal fun LocalDayActionDialog(
 ) {
     when (action) {
         LocalDayAction.EDIT_DAY -> LocalDateOverrideDialog(store, authored, date, revision, onClose)
+        LocalDayAction.EDIT_LESSONS -> LocalDatedLessonDialog(store, authored, date, revision, onClose)
         LocalDayAction.ADD_HOMEWORK -> LocalHomeworkDialog(store, authored, date, revision, onClose)
         LocalDayAction.EDIT_HOMEWORK -> {
             var assignmentId by rememberSaveable { mutableStateOf<Long?>(null) }

@@ -270,7 +270,7 @@ The app's five Gradle modules and the standalone storage library:
 
 `:core:model` being a plain JVM library is the load-bearing decision: the state
 engine is the most logic-dense part of the product, and this makes its test suite
-run in milliseconds with no emulator and no Android SDK. Its 150 tests cover a full school day minute by minute
+run in milliseconds with no emulator and no Android SDK. Its 151 tests cover a full school day minute by minute
 and source/build invariants.
 
 The widget module reaches the timetable without loading the app's UI graph.
@@ -286,7 +286,7 @@ revision with the pure Kotlin resolver and the authored school time zone. Python
 Kotlin use the same schedule fixtures.
 
 The standalone flavor links this library for local onboarding, calendar editing,
-assignments, personal tasks and widget updates. The standard flavor uses its
+assignments, dated substitutions, personal tasks and widget updates. The standard flavor uses its
 server-backed repositories. Room schema 3 adds a task table while retaining
 the version 2 class and assignments. Task edits use the row's own revision.
 A task's deadline is in the class's wall time and its completion is an
@@ -1102,8 +1102,8 @@ with the host.
 
 ## Testing
 
-3916 tests on the server, 2230 on Android; `pytest -q -n auto` and `./gradlew test`, both
-offline, both in CI. Android covers `:core:model` 150, `:core:data` 998,
+3916 tests on the server, 2231 on Android; `pytest -q -n auto` and `./gradlew test`, both
+offline, both in CI. Android covers `:core:model` 151, `:core:data` 998,
 `:core:designsystem` 205, `:core:standalone` 10,
 `:widget` 130 and `:app` 737 (#325, #777).
 

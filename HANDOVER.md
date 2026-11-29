@@ -6,6 +6,22 @@ place without reopening or redoing anything.
 What every batch before the last two added is in [docs/history.md](docs/history.md),
 newest first.
 
+**29 November 2026 — Dated lesson substitutions.**
+The standalone calendar offers changes for the selected date and bell period.
+A user can replace or cancel an existing lesson, add one to an empty slot,
+or reset the saved change. An authored change can still be reset after a
+day becomes a holiday or its bell period is removed. The class revision
+guards the transaction. The recurring editor points to the first dated
+dependency if removing a recurring lesson would make that edit invalid.
+
+Independent review confirmed revision and modal ownership. The new JVM
+case exercises the chosen bells, replacement, cancellation, addition,
+and reset on a day off. Five shared schedule fixtures still pass. The
+complete Android run passed 2,231 unique cases across all six modules,
+Detekt and both assemblies. Room stays at schema 3. Installed-device
+and production acceptance remain open under
+[#409](https://github.com/lumenpearson/lessons/issues/409).
+
 **29 November 2026 — Personal tasks in standalone.**
 [#409](https://github.com/lumenpearson/lessons/issues/409) now opens a
 personal task list from the local class. A task supports a title, notes,
@@ -2786,7 +2802,7 @@ The gates, both halves (`CLAUDE.md` requires running both if you touched both):
 cd server  && ruff check app tests scripts migrations   # clean
 cd server  && pytest -q -n auto                          # 3916 tests, ~15 min on the last Windows run
 cd server  && python -m mypy                             # clean, 242 modules
-cd android && ./gradlew test                             # 2230 tests across the six modules
+cd android && ./gradlew test                             # 2231 tests across the six modules
 cd android && ./gradlew detekt                           # no findings beyond the module baselines
 cd android && ./gradlew assembleDebug assembleRelease    # both assembles
 ```

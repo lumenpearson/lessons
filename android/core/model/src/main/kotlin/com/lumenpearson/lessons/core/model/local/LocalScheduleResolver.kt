@@ -27,6 +27,12 @@ object LocalScheduleResolver {
     fun templateIndexesOn(snapshot: LocalClassSnapshot, date: LocalDate): Set<Int> =
         matchingTemplate(snapshot, date).map { it.index }.toSet()
 
+    internal fun bellPeriodsOn(snapshot: LocalClassSnapshot, date: LocalDate): List<LocalBellPeriod> {
+        val bellScheduleId = snapshot.dayEdits[date]?.bellScheduleId?.takeUnless { it == 0 }
+        return bellScheduleId?.let { snapshot.bells[it] }
+            ?: snapshot.defaultBellScheduleId?.let { snapshot.bells[it] }.orEmpty()
+    }
+
     private fun matchingTemplate(snapshot: LocalClassSnapshot, date: LocalDate): List<LocalTemplateEntry> {
         val parity = weekParity(date)
         return snapshot.template.filter {
@@ -39,12 +45,12 @@ object LocalScheduleResolver {
         val holiday = snapshot.holidays[MonthDay.from(date)]
         val offReason = offReason(snapshot, date, holiday)
         val kind = edit?.kind ?: if (offReason != null) DayKind.HOLIDAY else DayKind.NORMAL
-        val teaches = offReason == null && kind != DayKind.HOLIDAY && kind != DayKind.DAY_OFF
+        val teaches = kind.permitsLessons(offReason)
         return SchoolDay(
             date = date,
             weekday = date.dayOfWeek.value,
             kind = kind,
-            lessons = if (teaches) resolveLessons(snapshot, date, edit) else emptyList(),
+            lessons = if (teaches) resolveLessons(snapshot, date) else emptyList(),
             note = edit?.note,
             holiday = holiday,
             offReason = offReason,
@@ -69,12 +75,8 @@ object LocalScheduleResolver {
     private fun resolveLessons(
         snapshot: LocalClassSnapshot,
         date: LocalDate,
-        dayEdit: LocalDayEdit?,
     ): List<Lesson> {
-        val defaultBells = snapshot.defaultBellScheduleId?.let { snapshot.bells[it] }.orEmpty()
-        val chosenBells = dayEdit?.bellScheduleId?.takeUnless { it == 0 }?.let { snapshot.bells[it] }
-            ?: defaultBells
-        val bells = chosenBells.associateBy { it.index }
+        val bells = bellPeriodsOn(snapshot, date).associateBy { it.index }
         val slots = mutableMapOf<Int, Lesson>()
         for (entry in matchingTemplate(snapshot, date)) {
             val period = bells[entry.index] ?: continue
@@ -135,5 +137,8 @@ object LocalScheduleResolver {
         return if (isOdd) LocalWeekParity.ODD else LocalWeekParity.EVEN
     }
 }
+
+internal fun DayKind.permitsLessons(offReason: DayOffReason?): Boolean =
+    offReason == null && this != DayKind.HOLIDAY && this != DayKind.DAY_OFF
 
 private fun String?.nonEmpty(): String? = this?.takeIf { it.isNotEmpty() }

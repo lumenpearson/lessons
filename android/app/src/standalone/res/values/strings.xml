@@ -76,4 +76,16 @@
     <string name="standalone_task_reopen">Вернуть задачу «%1$s» в список открытых</string>
     <string name="standalone_task_date_format">ГГГГ-ММ-ДД</string>
     <string name="standalone_task_time_format">ЧЧ:ММ</string>
+    <string name="standalone_dated_lessons">Замены уроков</string>
+    <string name="standalone_dated_lesson_slot">Урок %1$d</string>
+    <string name="standalone_dated_lesson_named">Урок %1$d — %2$s</string>
+    <string name="standalone_dated_lesson_empty">На выбранную дату нет доступных уроков. Проверьте учебный день и расписание звонков.</string>
+    <string name="standalone_dated_lesson_invalid">Проверьте данные урока и выбранный день.</string>
+    <string name="standalone_dated_lesson_reset">Сбросить замену</string>
+    <string name="standalone_dated_lesson_reset_detail">Убрать замену для этого урока и вернуть обычное расписание?</string>
+    <string name="standalone_dated_lesson_cancel">Отменить урок</string>
+    <string name="standalone_dated_lesson_teacher">Преподаватель</string>
+    <string name="standalone_dated_lesson_room">Кабинет</string>
+    <string name="standalone_dated_lesson_dormant">Урок на эту дату сейчас не отображается. Сохранённую замену можно сбросить.</string>
+    <string name="standalone_recurring_lesson_dependency">Сначала сбросьте изменение этого урока за %1$s в меню замен, затем повторите удаление.</string>
 </resources>

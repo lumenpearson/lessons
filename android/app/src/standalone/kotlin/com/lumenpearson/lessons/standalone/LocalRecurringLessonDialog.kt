@@ -19,12 +19,17 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import com.lumenpearson.lessons.R
 import com.lumenpearson.lessons.core.designsystem.text.Text
 import com.lumenpearson.lessons.core.designsystem.text.correctedString
 import com.lumenpearson.lessons.core.model.local.LocalTemplateEntry
+import com.lumenpearson.lessons.core.model.local.firstDatedDependencyOn
 import com.lumenpearson.lessons.core.standalone.AuthoredLocalClass
 import com.lumenpearson.lessons.core.standalone.LocalClassStore
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import kotlinx.coroutines.launch
 
 internal fun LocalTemplateEntry.recurringKey(): String = "$weekday:$index:${parity.name}"
@@ -68,13 +73,16 @@ internal fun LocalRecurringLessonDialog(
     val scope = rememberCoroutineScope()
     val conflict = entry == null || authored.revision != revision || error == R.string.standalone_edit_conflict
     val cancel = { if (removing) removing = false else onClose() }
+    val dependent = remember(entry, authored.draft.schedule) {
+        entry?.let { authored.draft.schedule.firstDatedDependencyOn(it) }
+    }
     val title = if (removing) R.string.standalone_remove_lesson else R.string.standalone_edit_lesson
     AlertDialog(
         onDismissRequest = { if (!saving) cancel() },
         title = { Text(correctedString(title)) },
         text = {
             RecurringLessonFields(
-                subject, { subject = it }, entry?.subject.orEmpty(), removing, saving, conflict, error,
+                subject, { subject = it }, entry?.subject.orEmpty(), removing, saving, conflict, dependent, error,
             )
         },
         confirmButton = {
@@ -94,7 +102,7 @@ internal fun LocalRecurringLessonDialog(
                         }
                     }
                 },
-                enabled = !saving && !conflict && (removing || subject.isNotBlank()),
+                enabled = !saving && !conflict && if (removing) dependent == null else subject.isNotBlank(),
             ) { Text(correctedString(recurringLessonAction(saving, removing))) }
         },
         dismissButton = {
@@ -111,11 +119,17 @@ private fun RecurringLessonFields(
     removing: Boolean,
     saving: Boolean,
     conflict: Boolean,
+    dependent: LocalDate?,
     @StringRes error: Int?,
 ) {
     Column {
         when {
             conflict -> Text(correctedString(R.string.standalone_edit_conflict))
+            removing && dependent != null -> {
+                val locale = LocalContext.current.resources.configuration.locales[0]
+                val date = dependent.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale))
+                Text(correctedString(R.string.standalone_recurring_lesson_dependency, date))
+            }
             removing -> Text(correctedString(R.string.standalone_remove_lesson_detail, originalSubject))
             else -> OutlinedTextField(
                 value = subject, onValueChange = onSubjectChange,

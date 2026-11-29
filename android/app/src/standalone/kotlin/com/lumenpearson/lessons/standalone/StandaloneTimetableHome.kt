@@ -161,7 +161,8 @@ private fun StandaloneCalendar(
                 val selected = calendarState.selected
                 key(openDate, selected) {
                     LocalDayMenu(
-                        enabled = selected in SchoolYear.boundsAt(selected),
+                        inSchoolYear = selected in SchoolYear.boundsAt(selected),
+                        hasDatedEdits = authored.draft.schedule.lessonEdits[selected].orEmpty().isNotEmpty(),
                         hasHomework = authored.homework.any { it.dueOn == selected },
                     ) { action ->
                         dayToEdit = selected.toEpochDay()

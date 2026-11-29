@@ -4,11 +4,11 @@
       ":app": 737,
       ":core:data": 998,
       ":core:designsystem": 205,
-      ":core:model": 150,
+      ":core:model": 151,
       ":core:standalone": 10,
       ":widget": 130
     },
-    "total": 2230
+    "total": 2231
   },
   "server": 3916
 }

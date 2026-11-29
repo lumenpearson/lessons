@@ -76,4 +76,16 @@
     <string name="standalone_task_reopen">Reopen “%1$s”</string>
     <string name="standalone_task_date_format">YYYY-MM-DD</string>
     <string name="standalone_task_time_format">HH:MM</string>
+    <string name="standalone_dated_lessons">Lesson changes</string>
+    <string name="standalone_dated_lesson_slot">Period %1$d</string>
+    <string name="standalone_dated_lesson_named">Period %1$d · %2$s</string>
+    <string name="standalone_dated_lesson_empty">No periods are available on this date. Check the school day and bell schedule.</string>
+    <string name="standalone_dated_lesson_invalid">Check the lesson details and selected date.</string>
+    <string name="standalone_dated_lesson_reset">Reset change</string>
+    <string name="standalone_dated_lesson_reset_detail">Remove the change and restore the regular schedule for this period?</string>
+    <string name="standalone_dated_lesson_cancel">Cancel this lesson</string>
+    <string name="standalone_dated_lesson_teacher">Teacher</string>
+    <string name="standalone_dated_lesson_room">Classroom</string>
+    <string name="standalone_dated_lesson_dormant">This period does not appear on the selected date. You can reset the saved change.</string>
+    <string name="standalone_recurring_lesson_dependency">Reset the change for this lesson on %1$s in Lesson changes before removing the recurring lesson.</string>
 </resources>

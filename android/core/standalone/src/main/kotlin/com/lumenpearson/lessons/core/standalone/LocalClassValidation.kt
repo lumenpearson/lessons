@@ -6,6 +6,7 @@ import com.lumenpearson.lessons.core.model.local.LocalClassSnapshot
 import com.lumenpearson.lessons.core.model.local.LocalLessonAction
 import com.lumenpearson.lessons.core.model.local.LocalLessonEdit
 import com.lumenpearson.lessons.core.model.local.LocalScheduleResolver
+import com.lumenpearson.lessons.core.model.local.requiresRecurringSlot
 import com.lumenpearson.lessons.core.model.local.LocalWeekParity
 import java.time.DateTimeException
 import java.time.ZoneId
@@ -100,13 +101,11 @@ internal object LocalClassValidation {
     }
 
     private fun validLesson(edit: LocalLessonEdit, template: Set<Int>): Boolean {
-        val needsTemplate = edit.action == LocalLessonAction.CANCEL ||
-            (edit.action == LocalLessonAction.REPLACE && edit.subject == null)
         return edit.index in 1..MAX_LESSON_INDEX && fits(edit.subject, MAX_SUBJECT_LENGTH) &&
             (edit.subject?.isNotBlank() != false) && fits(edit.teacher, MAX_SUBJECT_LENGTH) &&
             fits(edit.room, MAX_ROOM_LENGTH) && edit.note.fitsNote() &&
             (edit.action != LocalLessonAction.ADD || edit.subject != null) &&
-            (!needsTemplate || edit.index in template)
+            (!edit.requiresRecurringSlot || edit.index in template)
     }
 
     private fun fits(value: String?, limit: Int): Boolean = value == null || value.length <= limit
