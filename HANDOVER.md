@@ -6,6 +6,21 @@ place without reopening or redoing anything.
 What every batch before the last two added is in [docs/history.md](docs/history.md),
 newest first.
 
+**29 November 2026 — Personal tasks from standalone homework.**
+From the calendar day actions, choose a homework assignment to create a
+personal task with an editable title, notes and due date. The save checks
+the selected assignment and its class revision. Editing a task preserves
+its homework reference. Removing the homework clears the reference and
+keeps the task, with its own revision and notes.
+
+The additive Room 3→4 migration keeps existing entries and the task ID
+sequence while adding the optional indexed reference.
+Independent review checked stale editors and confirmed that the regression
+covers link retention across edit and reopen, and detachment on removal.
+The complete Android check passed 2,232 unique JVM cases, Detekt and both
+assemblies. Device acceptance, task reminders and the diary remain open under
+[#409](https://github.com/lumenpearson/lessons/issues/409).
+
 **29 November 2026 — Dated lesson substitutions.**
 The standalone calendar offers changes for the selected date and bell period.
 A user can replace or cancel an existing lesson, add one to an empty slot,
@@ -2802,7 +2817,7 @@ The gates, both halves (`CLAUDE.md` requires running both if you touched both):
 cd server  && ruff check app tests scripts migrations   # clean
 cd server  && pytest -q -n auto                          # 3916 tests, ~15 min on the last Windows run
 cd server  && python -m mypy                             # clean, 242 modules
-cd android && ./gradlew test                             # 2231 tests across the six modules
+cd android && ./gradlew test                             # 2232 tests across the six modules
 cd android && ./gradlew detekt                           # no findings beyond the module baselines
 cd android && ./gradlew assembleDebug assembleRelease    # both assembles
 ```

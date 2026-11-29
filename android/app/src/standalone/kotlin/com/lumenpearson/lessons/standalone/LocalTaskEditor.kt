@@ -23,7 +23,9 @@ import androidx.compose.ui.Modifier
 import com.lumenpearson.lessons.R
 import com.lumenpearson.lessons.core.designsystem.text.Text
 import com.lumenpearson.lessons.core.designsystem.text.correctedString
+import com.lumenpearson.lessons.core.standalone.AuthoredHomework
 import com.lumenpearson.lessons.core.standalone.AuthoredLocalTask
+import com.lumenpearson.lessons.core.standalone.LocalHomeworkSource
 import com.lumenpearson.lessons.core.standalone.LocalPersonalTaskStore
 import com.lumenpearson.lessons.core.standalone.LocalTaskDraft
 import com.lumenpearson.lessons.core.standalone.LocalTaskPriority
@@ -39,19 +41,21 @@ internal fun LocalTaskEditor(
     revision: Long?,
     creating: Boolean,
     onClose: () -> Unit,
+    homework: NewLocalTaskFromHomework? = null,
 ) {
     val scope = rememberCoroutineScope()
-    var title by rememberSaveable { mutableStateOf(original?.draft?.title.orEmpty()) }
-    var notes by rememberSaveable { mutableStateOf(original?.draft?.notes.orEmpty()) }
-    var date by rememberSaveable { mutableStateOf(original?.draft?.dueOn?.toString().orEmpty()) }
-    var time by rememberSaveable { mutableStateOf(original?.draft?.dueAt?.toString().orEmpty()) }
-    var priority by rememberSaveable { mutableStateOf(original?.draft?.priority ?: LocalTaskPriority.NORMAL) }
+    val initial = initialTaskDraft(original, homework?.assignment)
+    var title by rememberSaveable { mutableStateOf(initial.title) }
+    var notes by rememberSaveable { mutableStateOf(initial.notes) }
+    var date by rememberSaveable { mutableStateOf(initial.dueOn?.toString().orEmpty()) }
+    var time by rememberSaveable { mutableStateOf(initial.dueAt?.toString().orEmpty()) }
+    var priority by rememberSaveable { mutableStateOf(initial.priority) }
     var remove by rememberSaveable { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<Int?>(null) }
     val input = taskDraft(title, notes, date, time, priority)
-    val conflict = (!creating && (original == null || original.revision != revision)) ||
-        error == R.string.standalone_task_conflict
+    val conflictMessage = taskEditorConflict(creating, original, revision, homework, error)
+    val conflict = conflictMessage != null
     val cancel = { if (remove && !conflict) remove = false else onClose() }
 
     LocalTaskDialog(
@@ -67,7 +71,7 @@ internal fun LocalTaskEditor(
             scope.launch {
                 var closedAfterCommit = false
                 try {
-                    error = commitLocalTaskChange(store, input, original, revision, deleting)
+                    error = commitLocalTaskChange(store, input, original, revision, deleting, homework?.source)
                     if (error == null) {
                         onClose()
                         closedAfterCommit = true
@@ -87,8 +91,39 @@ internal fun LocalTaskEditor(
     ) {
         TaskEditorContent(
             title, { title = it }, notes, { notes = it }, date, { date = it }, time, { time = it },
-            priority, { priority = it }, remove, original?.draft?.title, saving, conflict, error,
+            priority, { priority = it }, remove, original?.draft?.title, saving,
+            conflictMessage = conflictMessage,
+            error = error,
         )
+    }
+}
+
+@Composable
+private fun initialTaskDraft(original: AuthoredLocalTask?, assignment: AuthoredHomework?): LocalTaskDraft =
+    original?.draft ?: if (assignment == null) {
+        LocalTaskDraft("")
+    } else {
+        LocalTaskDraft(
+            title = correctedString(R.string.standalone_homework_task_title, assignment.subject),
+            notes = assignment.text,
+            dueOn = assignment.dueOn,
+        )
+    }
+
+@StringRes
+private fun taskEditorConflict(
+    creating: Boolean,
+    original: AuthoredLocalTask?,
+    revision: Long?,
+    homework: NewLocalTaskFromHomework?,
+    error: Int?,
+): Int? {
+    val writeConflict = error == R.string.standalone_task_conflict
+    return when {
+        homework != null && (homework.stale || writeConflict) -> R.string.standalone_homework_conflict
+        writeConflict || (!creating && (original == null || original.revision != revision)) ->
+            R.string.standalone_task_conflict
+        else -> null
     }
 }
 
@@ -146,12 +181,12 @@ private fun TaskEditorContent(
     remove: Boolean,
     originalTitle: String?,
     saving: Boolean,
-    conflict: Boolean,
+    @StringRes conflictMessage: Int?,
     error: Int?,
 ) {
     Column(Modifier.verticalScroll(rememberScrollState())) {
         when {
-            conflict -> Text(correctedString(R.string.standalone_task_conflict))
+            conflictMessage != null -> Text(correctedString(conflictMessage))
             remove -> Text(correctedString(R.string.standalone_task_remove_detail, originalTitle.orEmpty()))
             else -> {
                 OutlinedTextField(
@@ -177,7 +212,7 @@ private fun TaskEditorContent(
                 }
             }
         }
-        if (!conflict) error?.let { Text(correctedString(it), color = MaterialTheme.colorScheme.error) }
+        if (conflictMessage == null) error?.let { Text(correctedString(it), color = MaterialTheme.colorScheme.error) }
     }
 }
 
@@ -225,11 +260,12 @@ private suspend fun commitLocalTaskChange(
     original: AuthoredLocalTask?,
     revision: Long?,
     deleting: Boolean,
+    source: LocalHomeworkSource?,
 ): Int? = commitLocalTask {
     when {
         deleting && original != null && revision != null -> store.remove(original.id, revision)
         input == null -> LocalTaskWrite.INVALID
-        original == null && revision == null -> store.create(input)
+        original == null && revision == null -> store.create(input, source)
         original != null && revision != null -> store.update(original.id, revision, input)
         else -> LocalTaskWrite.CONFLICT
     }

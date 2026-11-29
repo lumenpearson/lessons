@@ -88,4 +88,7 @@
     <string name="standalone_dated_lesson_room">Кабинет</string>
     <string name="standalone_dated_lesson_dormant">Урок на эту дату сейчас не отображается. Сохранённую замену можно сбросить.</string>
     <string name="standalone_recurring_lesson_dependency">Сначала сбросьте изменение этого урока за %1$s в меню замен, затем повторите удаление.</string>
+    <string name="standalone_homework_task_add">Создать задачу из домашнего задания</string>
+    <string name="standalone_homework_task_title">Домашнее задание: %1$s</string>
+    <string name="standalone_task_linked_homework">Привязано к домашнему заданию</string>
 </resources>

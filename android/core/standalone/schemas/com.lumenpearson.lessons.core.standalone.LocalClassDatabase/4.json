@@ -1,0 +1,847 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 4,
+    "identityHash": "d80376161327fa2e4691316e3e477523",
+    "entities": [
+      {
+        "tableName": "authored_class",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`slot` INTEGER NOT NULL, `classId` TEXT NOT NULL, `name` TEXT NOT NULL, `timeZoneId` TEXT NOT NULL, `revision` INTEGER NOT NULL, `committedAtMillis` INTEGER NOT NULL, `defaultBellScheduleId` INTEGER, PRIMARY KEY(`slot`), FOREIGN KEY(`defaultBellScheduleId`) REFERENCES `authored_bells`(`scheduleId`) ON UPDATE NO ACTION ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED)",
+        "fields": [
+          {
+            "fieldPath": "slot",
+            "columnName": "slot",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "classId",
+            "columnName": "classId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "timeZoneId",
+            "columnName": "timeZoneId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision",
+            "columnName": "revision",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "committedAtMillis",
+            "columnName": "committedAtMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "defaultBellScheduleId",
+            "columnName": "defaultBellScheduleId",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "slot"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_authored_class_classId",
+            "unique": true,
+            "columnNames": [
+              "classId"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_authored_class_classId` ON `${TABLE_NAME}` (`classId`)"
+          },
+          {
+            "name": "index_authored_class_defaultBellScheduleId",
+            "unique": false,
+            "columnNames": [
+              "defaultBellScheduleId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_authored_class_defaultBellScheduleId` ON `${TABLE_NAME}` (`defaultBellScheduleId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "authored_bells",
+            "onDelete": "NO ACTION",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "defaultBellScheduleId"
+            ],
+            "referencedColumns": [
+              "scheduleId"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "authored_subject",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`name` TEXT NOT NULL, `teacher` TEXT, `color` TEXT, `classSlot` INTEGER NOT NULL, PRIMARY KEY(`name`), FOREIGN KEY(`classSlot`) REFERENCES `authored_class`(`slot`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "teacher",
+            "columnName": "teacher",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "color",
+            "columnName": "color",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "classSlot",
+            "columnName": "classSlot",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "name"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_authored_subject_classSlot",
+            "unique": false,
+            "columnNames": [
+              "classSlot"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_authored_subject_classSlot` ON `${TABLE_NAME}` (`classSlot`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "authored_class",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "classSlot"
+            ],
+            "referencedColumns": [
+              "slot"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "authored_bells",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`scheduleId` INTEGER NOT NULL, `classSlot` INTEGER NOT NULL, PRIMARY KEY(`scheduleId`), FOREIGN KEY(`classSlot`) REFERENCES `authored_class`(`slot`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "scheduleId",
+            "columnName": "scheduleId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "classSlot",
+            "columnName": "classSlot",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "scheduleId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_authored_bells_classSlot",
+            "unique": false,
+            "columnNames": [
+              "classSlot"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_authored_bells_classSlot` ON `${TABLE_NAME}` (`classSlot`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "authored_class",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "classSlot"
+            ],
+            "referencedColumns": [
+              "slot"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "authored_bell_period",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`scheduleId` INTEGER NOT NULL, `lessonIndex` INTEGER NOT NULL, `startsAt` TEXT NOT NULL, `endsAt` TEXT NOT NULL, `position` INTEGER NOT NULL, PRIMARY KEY(`scheduleId`, `lessonIndex`), FOREIGN KEY(`scheduleId`) REFERENCES `authored_bells`(`scheduleId`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "scheduleId",
+            "columnName": "scheduleId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lessonIndex",
+            "columnName": "lessonIndex",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startsAt",
+            "columnName": "startsAt",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "endsAt",
+            "columnName": "endsAt",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "scheduleId",
+            "lessonIndex"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "authored_bells",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "scheduleId"
+            ],
+            "referencedColumns": [
+              "scheduleId"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "authored_template",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`weekday` INTEGER NOT NULL, `lessonIndex` INTEGER NOT NULL, `parity` TEXT NOT NULL, `subject` TEXT NOT NULL, `room` TEXT, `teacher` TEXT, `position` INTEGER NOT NULL, `classSlot` INTEGER NOT NULL, PRIMARY KEY(`weekday`, `lessonIndex`, `parity`), FOREIGN KEY(`classSlot`) REFERENCES `authored_class`(`slot`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "weekday",
+            "columnName": "weekday",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lessonIndex",
+            "columnName": "lessonIndex",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "parity",
+            "columnName": "parity",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "subject",
+            "columnName": "subject",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "room",
+            "columnName": "room",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "teacher",
+            "columnName": "teacher",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "classSlot",
+            "columnName": "classSlot",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "weekday",
+            "lessonIndex",
+            "parity"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_authored_template_classSlot",
+            "unique": false,
+            "columnNames": [
+              "classSlot"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_authored_template_classSlot` ON `${TABLE_NAME}` (`classSlot`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "authored_class",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "classSlot"
+            ],
+            "referencedColumns": [
+              "slot"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "authored_term",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`openingYear` INTEGER NOT NULL, `termIndex` INTEGER NOT NULL, `kind` TEXT NOT NULL, `startsOn` INTEGER NOT NULL, `endsOn` INTEGER NOT NULL, `position` INTEGER NOT NULL, `classSlot` INTEGER NOT NULL, PRIMARY KEY(`openingYear`, `termIndex`), FOREIGN KEY(`classSlot`) REFERENCES `authored_class`(`slot`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "openingYear",
+            "columnName": "openingYear",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "termIndex",
+            "columnName": "termIndex",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startsOn",
+            "columnName": "startsOn",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "endsOn",
+            "columnName": "endsOn",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "classSlot",
+            "columnName": "classSlot",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "openingYear",
+            "termIndex"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_authored_term_classSlot",
+            "unique": false,
+            "columnNames": [
+              "classSlot"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_authored_term_classSlot` ON `${TABLE_NAME}` (`classSlot`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "authored_class",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "classSlot"
+            ],
+            "referencedColumns": [
+              "slot"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "authored_day_edit",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`dateEpoch` INTEGER NOT NULL, `kind` TEXT NOT NULL, `bellScheduleId` INTEGER, `note` TEXT, `classSlot` INTEGER NOT NULL, PRIMARY KEY(`dateEpoch`), FOREIGN KEY(`classSlot`) REFERENCES `authored_class`(`slot`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`bellScheduleId`) REFERENCES `authored_bells`(`scheduleId`) ON UPDATE NO ACTION ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED)",
+        "fields": [
+          {
+            "fieldPath": "dateEpoch",
+            "columnName": "dateEpoch",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bellScheduleId",
+            "columnName": "bellScheduleId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "note",
+            "columnName": "note",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "classSlot",
+            "columnName": "classSlot",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "dateEpoch"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_authored_day_edit_classSlot",
+            "unique": false,
+            "columnNames": [
+              "classSlot"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_authored_day_edit_classSlot` ON `${TABLE_NAME}` (`classSlot`)"
+          },
+          {
+            "name": "index_authored_day_edit_bellScheduleId",
+            "unique": false,
+            "columnNames": [
+              "bellScheduleId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_authored_day_edit_bellScheduleId` ON `${TABLE_NAME}` (`bellScheduleId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "authored_class",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "classSlot"
+            ],
+            "referencedColumns": [
+              "slot"
+            ]
+          },
+          {
+            "table": "authored_bells",
+            "onDelete": "NO ACTION",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "bellScheduleId"
+            ],
+            "referencedColumns": [
+              "scheduleId"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "authored_lesson_edit",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`dateEpoch` INTEGER NOT NULL, `lessonIndex` INTEGER NOT NULL, `action` TEXT NOT NULL, `subject` TEXT, `room` TEXT, `teacher` TEXT, `note` TEXT, `position` INTEGER NOT NULL, `classSlot` INTEGER NOT NULL, PRIMARY KEY(`dateEpoch`, `lessonIndex`), FOREIGN KEY(`classSlot`) REFERENCES `authored_class`(`slot`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "dateEpoch",
+            "columnName": "dateEpoch",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lessonIndex",
+            "columnName": "lessonIndex",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "action",
+            "columnName": "action",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "subject",
+            "columnName": "subject",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "room",
+            "columnName": "room",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "teacher",
+            "columnName": "teacher",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "note",
+            "columnName": "note",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "classSlot",
+            "columnName": "classSlot",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "dateEpoch",
+            "lessonIndex"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_authored_lesson_edit_classSlot",
+            "unique": false,
+            "columnNames": [
+              "classSlot"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_authored_lesson_edit_classSlot` ON `${TABLE_NAME}` (`classSlot`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "authored_class",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "classSlot"
+            ],
+            "referencedColumns": [
+              "slot"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "authored_holiday",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`monthDay` TEXT NOT NULL, `code` TEXT NOT NULL, `title` TEXT NOT NULL, `stopsLessons` INTEGER NOT NULL, `classSlot` INTEGER NOT NULL, PRIMARY KEY(`monthDay`), FOREIGN KEY(`classSlot`) REFERENCES `authored_class`(`slot`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "monthDay",
+            "columnName": "monthDay",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "code",
+            "columnName": "code",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "title",
+            "columnName": "title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "stopsLessons",
+            "columnName": "stopsLessons",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "classSlot",
+            "columnName": "classSlot",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "monthDay"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_authored_holiday_classSlot",
+            "unique": false,
+            "columnNames": [
+              "classSlot"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_authored_holiday_classSlot` ON `${TABLE_NAME}` (`classSlot`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "authored_class",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "classSlot"
+            ],
+            "referencedColumns": [
+              "slot"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "authored_homework",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `classSlot` INTEGER NOT NULL, `dateEpoch` INTEGER NOT NULL, `subjectKey` TEXT NOT NULL, `subject` TEXT NOT NULL, `text` TEXT NOT NULL, FOREIGN KEY(`classSlot`) REFERENCES `authored_class`(`slot`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "classSlot",
+            "columnName": "classSlot",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dateEpoch",
+            "columnName": "dateEpoch",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "subjectKey",
+            "columnName": "subjectKey",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "subject",
+            "columnName": "subject",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "text",
+            "columnName": "text",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_authored_homework_classSlot_dateEpoch_subjectKey",
+            "unique": true,
+            "columnNames": [
+              "classSlot",
+              "dateEpoch",
+              "subjectKey"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_authored_homework_classSlot_dateEpoch_subjectKey` ON `${TABLE_NAME}` (`classSlot`, `dateEpoch`, `subjectKey`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "authored_class",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "classSlot"
+            ],
+            "referencedColumns": [
+              "slot"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "authored_task",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `classSlot` INTEGER NOT NULL, `revision` INTEGER NOT NULL, `title` TEXT NOT NULL, `notes` TEXT NOT NULL, `dueDay` INTEGER, `dueNano` INTEGER, `priority` INTEGER NOT NULL, `completedAt` INTEGER, `homeworkId` INTEGER, FOREIGN KEY(`classSlot`) REFERENCES `authored_class`(`slot`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`homeworkId`) REFERENCES `authored_homework`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "classSlot",
+            "columnName": "classSlot",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision",
+            "columnName": "revision",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "title",
+            "columnName": "title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "notes",
+            "columnName": "notes",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dueDay",
+            "columnName": "dueDay",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "dueNano",
+            "columnName": "dueNano",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "priority",
+            "columnName": "priority",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "completedAt",
+            "columnName": "completedAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "homeworkId",
+            "columnName": "homeworkId",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_authored_task_classSlot",
+            "unique": false,
+            "columnNames": [
+              "classSlot"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_authored_task_classSlot` ON `${TABLE_NAME}` (`classSlot`)"
+          },
+          {
+            "name": "index_authored_task_homeworkId",
+            "unique": false,
+            "columnNames": [
+              "homeworkId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_authored_task_homeworkId` ON `${TABLE_NAME}` (`homeworkId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "authored_class",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "classSlot"
+            ],
+            "referencedColumns": [
+              "slot"
+            ]
+          },
+          {
+            "table": "authored_homework",
+            "onDelete": "SET NULL",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "homeworkId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'd80376161327fa2e4691316e3e477523')"
+    ]
+  }
+}

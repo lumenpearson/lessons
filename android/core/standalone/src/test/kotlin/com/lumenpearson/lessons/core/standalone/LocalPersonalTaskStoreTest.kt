@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -83,8 +84,55 @@ class LocalPersonalTaskStoreTest {
         }
     }
 
-    private fun createWithAssignment(day: LocalDate) {
-        context.createLegacyClassDatabase(2) { database ->
+    @Test
+    fun `homework link survives reopen and detaches without removing the task`() = runBlocking {
+        val day = LocalDate.of(2026, 11, 30)
+        val draft = LocalTaskDraft("Finish the exercise", dueOn = day)
+        createWithAssignment(day, version = 3)
+
+        val linked = LocalClassStore.open(context).use { classes ->
+            val tasks = classes.tasks
+            val authored = checkNotNull(classes.read())
+            val assignment = authored.homework.single()
+            val source = LocalHomeworkSource(assignment.id, authored.revision)
+            val legacy = tasks.observe(includeCompleted = true).first().single()
+            assertEquals("Existing task", legacy.draft.title)
+            assertNull(legacy.homeworkId)
+            assertEquals(LocalTaskWrite.CONFLICT, tasks.create(draft, source.copy(classRevision = 1L)))
+            assertEquals(LocalTaskWrite.CONFLICT, tasks.create(draft, source.copy(id = assignment.id + 1)))
+            assertEquals(LocalTaskWrite.COMMITTED, tasks.create(draft, source))
+            val task = tasks.observe(includeCompleted = true).first().first()
+            assertEquals(3L, task.id)
+            assertEquals(assignment.id, task.homeworkId)
+            assertEquals(authored.revision, classes.read()?.revision)
+            task
+        }
+
+        LocalClassStore.open(context).use { classes ->
+            val tasks = classes.tasks
+            val authored = checkNotNull(classes.read())
+            val reopened = tasks.observe(includeCompleted = true).first().first()
+            assertEquals(linked, reopened)
+            val editedDraft = draft.copy(notes = "Page 42")
+            assertEquals(LocalTaskWrite.COMMITTED, tasks.update(reopened.id, reopened.revision, editedDraft))
+            val edited = tasks.observe(includeCompleted = true).first().first()
+            assertEquals(reopened.homeworkId, edited.homeworkId)
+            assertEquals(editedDraft, edited.draft)
+            val removal = classes.removeHomework(authored.revision, authored.homework.single().id)
+            assertTrue(removal is LocalEditResult.Committed)
+            assertNull(tasks.observe(includeCompleted = true).first().first().homeworkId)
+            val updated = draft.copy(title = "Finish on paper")
+            assertEquals(LocalTaskWrite.COMMITTED, tasks.update(edited.id, edited.revision, updated))
+            val detached = tasks.observe(includeCompleted = true).first().first()
+            assertEquals(linked.id, detached.id)
+            assertEquals(updated, detached.draft)
+            assertNull(detached.homeworkId)
+            assertEquals(2, tasks.observe(includeCompleted = true).first().size)
+        }
+    }
+
+    private fun createWithAssignment(day: LocalDate, version: Int = 2) {
+        context.createLegacyClassDatabase(version) { database ->
             database.execSQL(
                 """
                 INSERT INTO authored_class (slot, classId, name, timeZoneId, revision, committedAtMillis)
@@ -99,6 +147,13 @@ class LocalPersonalTaskStoreTest {
                 """.trimIndent(),
                 arrayOf(day.toEpochDay()),
             )
+            if (version == 3) {
+                database.execSQL(
+                    "INSERT INTO authored_task (classSlot, revision, title, notes, priority) " +
+                        "VALUES (1, 1, 'Existing task', '', 1), (1, 1, 'Retired task', '', 1)",
+                )
+                database.execSQL("DELETE FROM authored_task WHERE id = 2")
+            }
         }
     }
 }

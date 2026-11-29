@@ -88,4 +88,7 @@
     <string name="standalone_dated_lesson_room">Classroom</string>
     <string name="standalone_dated_lesson_dormant">This period does not appear on the selected date. You can reset the saved change.</string>
     <string name="standalone_recurring_lesson_dependency">Reset the change for this lesson on %1$s in Lesson changes before removing the recurring lesson.</string>
+    <string name="standalone_homework_task_add">Create task from homework</string>
+    <string name="standalone_homework_task_title">Homework: %1$s</string>
+    <string name="standalone_task_linked_homework">Linked to homework</string>
 </resources>

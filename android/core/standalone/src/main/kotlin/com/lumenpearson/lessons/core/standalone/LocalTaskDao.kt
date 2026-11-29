@@ -15,9 +15,13 @@ import kotlinx.coroutines.flow.Flow
 
 @Entity(
     tableName = "authored_task",
-    indices = [Index(value = ["classSlot"])],
-    foreignKeys = [ForeignKey(entity = LocalClassRow::class, parentColumns = ["slot"],
-        childColumns = ["classSlot"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index(value = ["classSlot"]), Index(value = ["homeworkId"])],
+    foreignKeys = [
+        ForeignKey(entity = LocalClassRow::class, parentColumns = ["slot"],
+            childColumns = ["classSlot"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(entity = HomeworkRow::class, parentColumns = ["id"],
+            childColumns = ["homeworkId"], onDelete = ForeignKey.SET_NULL),
+    ],
 )
 internal data class LocalTaskRow(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -29,11 +33,13 @@ internal data class LocalTaskRow(
     val dueNano: Long?,
     val priority: Int,
     val completedAt: Long? = null,
+    val homeworkId: Long? = null,
 ) {
     fun authored(): AuthoredLocalTask = AuthoredLocalTask(
         id = id,
         revision = revision,
         completedAt = completedAt?.let(Instant::ofEpochMilli),
+        homeworkId = homeworkId,
         draft = LocalTaskDraft(
             title = title,
             notes = notes,

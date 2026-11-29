@@ -286,11 +286,13 @@ revision with the pure Kotlin resolver and the authored school time zone. Python
 Kotlin use the same schedule fixtures.
 
 The standalone flavor links this library for local onboarding, calendar editing,
-assignments, dated substitutions, personal tasks and widget updates. The standard flavor uses its
-server-backed repositories. Room schema 3 adds a task table while retaining
-the version 2 class and assignments. Task edits use the row's own revision.
-A task's deadline is in the class's wall time and its completion is an
-instant. The diary and proxy for scenario 6 still need their own acceptance.
+assignments, dated substitutions, personal tasks and widget updates. The standard
+flavor uses its server-backed repositories. Room schema 3 added a task table
+while retaining the version 2 class and assignments. Schema 4 gives each task
+an optional homework reference and preserves the task ID sequence. Removing
+homework clears this reference and keeps the task. Task edits use the row's
+own revision. A task's deadline is in the class's wall time and its completion
+is an instant. The diary and proxy for scenario 6 still need their own acceptance.
 
 ### Data flow
 
@@ -1102,9 +1104,9 @@ with the host.
 
 ## Testing
 
-3916 tests on the server, 2231 on Android; `pytest -q -n auto` and `./gradlew test`, both
+3916 tests on the server, 2232 on Android; `pytest -q -n auto` and `./gradlew test`, both
 offline, both in CI. Android covers `:core:model` 151, `:core:data` 998,
-`:core:designsystem` 205, `:core:standalone` 10,
+`:core:designsystem` 205, `:core:standalone` 11,
 `:widget` 130 and `:app` 737 (#325, #777).
 
 The table below is the load-bearing part of that rather than the whole of it:

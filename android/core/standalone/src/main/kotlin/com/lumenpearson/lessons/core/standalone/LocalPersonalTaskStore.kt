@@ -19,11 +19,14 @@ data class LocalTaskDraft(
     val priority: LocalTaskPriority = LocalTaskPriority.NORMAL,
 )
 
+data class LocalHomeworkSource(val id: Long, val classRevision: Long)
+
 data class AuthoredLocalTask(
     val id: Long,
     val revision: Long,
     val draft: LocalTaskDraft,
     val completedAt: Instant?,
+    val homeworkId: Long? = null,
 )
 
 enum class LocalTaskWrite { COMMITTED, CONFLICT, INVALID }
@@ -37,11 +40,16 @@ class LocalPersonalTaskStore internal constructor(
     fun observe(includeCompleted: Boolean): Flow<List<AuthoredLocalTask>> =
         tasks.observe(includeCompleted).map { rows -> rows.map(LocalTaskRow::authored) }.distinctUntilChanged()
 
-    suspend fun create(draft: LocalTaskDraft): LocalTaskWrite {
+    suspend fun create(draft: LocalTaskDraft, source: LocalHomeworkSource? = null): LocalTaskWrite {
         val prepared = draft.prepared() ?: return LocalTaskWrite.INVALID
         return database.withTransaction {
-            if (database.classDao().read() == null) return@withTransaction LocalTaskWrite.CONFLICT
-            tasks.insert(prepared)
+            val authored = database.classDao().read() ?: return@withTransaction LocalTaskWrite.CONFLICT
+            if (source != null &&
+                (authored.revision != source.classRevision || !database.homeworkDao().contains(source.id))
+            ) {
+                return@withTransaction LocalTaskWrite.CONFLICT
+            }
+            tasks.insert(prepared.copy(homeworkId = source?.id))
             LocalTaskWrite.COMMITTED
         }
     }
@@ -49,7 +57,12 @@ class LocalPersonalTaskStore internal constructor(
     suspend fun update(id: Long, expectedRevision: Long, draft: LocalTaskDraft): LocalTaskWrite {
         val prepared = draft.prepared() ?: return LocalTaskWrite.INVALID
         return change(id, expectedRevision) { existing ->
-            prepared.copy(id = existing.id, revision = existing.revision, completedAt = existing.completedAt)
+            prepared.copy(
+                id = existing.id,
+                revision = existing.revision,
+                completedAt = existing.completedAt,
+                homeworkId = existing.homeworkId,
+            )
         }
     }
 

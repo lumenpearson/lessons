@@ -13,11 +13,19 @@ import androidx.compose.runtime.setValue
 import com.lumenpearson.lessons.R
 import com.lumenpearson.lessons.core.designsystem.text.Text
 import com.lumenpearson.lessons.core.designsystem.text.correctedString
+import com.lumenpearson.lessons.core.standalone.AuthoredHomework
 import com.lumenpearson.lessons.core.standalone.AuthoredLocalClass
 import com.lumenpearson.lessons.core.standalone.LocalClassStore
+import com.lumenpearson.lessons.core.standalone.LocalHomeworkSource
 import java.time.LocalDate
 
-internal enum class LocalDayAction { EDIT_DAY, EDIT_LESSONS, ADD_HOMEWORK, EDIT_HOMEWORK }
+internal data class NewLocalTaskFromHomework(
+    val assignment: AuthoredHomework,
+    val source: LocalHomeworkSource,
+    val stale: Boolean,
+)
+
+internal enum class LocalDayAction { EDIT_DAY, EDIT_LESSONS, ADD_HOMEWORK, EDIT_HOMEWORK, HOMEWORK_TASK }
 
 @Composable
 internal fun LocalDayMenu(
@@ -58,6 +66,11 @@ internal fun LocalDayMenu(
                     onClick = { choose(LocalDayAction.EDIT_HOMEWORK) },
                     enabled = inSchoolYear,
                 )
+                DropdownMenuItem(
+                    text = { Text(correctedString(R.string.standalone_homework_task_add)) },
+                    onClick = { choose(LocalDayAction.HOMEWORK_TASK) },
+                    enabled = inSchoolYear,
+                )
             }
         }
     }
@@ -76,19 +89,48 @@ internal fun LocalDayActionDialog(
         LocalDayAction.EDIT_DAY -> LocalDateOverrideDialog(store, authored, date, revision, onClose)
         LocalDayAction.EDIT_LESSONS -> LocalDatedLessonDialog(store, authored, date, revision, onClose)
         LocalDayAction.ADD_HOMEWORK -> LocalHomeworkDialog(store, authored, date, revision, onClose)
-        LocalDayAction.EDIT_HOMEWORK -> {
-            var assignmentId by rememberSaveable { mutableStateOf<Long?>(null) }
-            val id = assignmentId
-            if (id == null) {
-                LocalHomeworkPicker(
-                    assignments = authored.homework.filter { it.dueOn == date },
-                    stale = authored.revision != revision,
-                    onSelect = { assignmentId = it },
-                    onClose = onClose,
-                )
-            } else {
-                LocalHomeworkDialog(store, authored, date, revision, onClose, id)
-            }
-        }
+        LocalDayAction.EDIT_HOMEWORK, LocalDayAction.HOMEWORK_TASK -> LocalAssignmentActionDialog(
+            store, authored, date, revision, action == LocalDayAction.HOMEWORK_TASK, onClose,
+        )
+    }
+}
+
+@Composable
+private fun LocalAssignmentActionDialog(
+    store: LocalClassStore,
+    authored: AuthoredLocalClass,
+    date: LocalDate,
+    revision: Long,
+    createTask: Boolean,
+    onClose: () -> Unit,
+) {
+    var assignmentId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val id = assignmentId
+    val assignments = authored.homework.filter { it.dueOn == date }
+    if (id != null && !createTask) {
+        LocalHomeworkDialog(store, authored, date, revision, onClose, id)
+        return
+    }
+    // Keep the selected source while a concurrent assignment write advances the calendar revision.
+    val selected = remember(id) { assignments.firstOrNull { it.id == id } }
+    if (selected != null) {
+        LocalTaskEditor(
+            store = store.tasks,
+            original = null,
+            revision = null,
+            creating = true,
+            onClose = onClose,
+            homework = NewLocalTaskFromHomework(
+                selected, LocalHomeworkSource(selected.id, revision), stale = authored.revision != revision,
+            ),
+        )
+    } else {
+        LocalHomeworkPicker(
+            assignments = assignments,
+            title = if (createTask) R.string.standalone_homework_task_add else R.string.standalone_edit_homework,
+            stale = id != null || authored.revision != revision,
+            onSelect = { assignmentId = it },
+            onClose = onClose,
+        )
     }
 }

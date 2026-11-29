@@ -1,5 +1,6 @@
 package com.lumenpearson.lessons.standalone
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,13 +38,14 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun LocalHomeworkPicker(
     assignments: List<AuthoredHomework>,
+    @StringRes title: Int,
     stale: Boolean,
     onSelect: (Long) -> Unit,
     onClose: () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text(correctedString(R.string.standalone_edit_homework)) },
+        title = { Text(correctedString(title)) },
         text = {
             if (stale || assignments.isEmpty()) {
                 Text(correctedString(R.string.standalone_homework_conflict))

@@ -170,6 +170,9 @@ private fun LocalTaskSummary(task: AuthoredLocalTask) {
     val time = draft.dueAt?.format(timeFormat)
     val subtitle = listOfNotNull(date, time, correctedString(draft.priority.label())).joinToString(" · ")
     Text(subtitle, style = MaterialTheme.typography.bodySmall)
+    if (task.homeworkId != null) {
+        Text(correctedString(R.string.standalone_task_linked_homework), style = MaterialTheme.typography.bodySmall)
+    }
 }
 
 internal suspend fun commitLocalTask(write: suspend () -> LocalTaskWrite): Int? = try {
