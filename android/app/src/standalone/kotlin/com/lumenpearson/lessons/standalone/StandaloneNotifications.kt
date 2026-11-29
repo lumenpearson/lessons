@@ -46,7 +46,7 @@ internal fun StandaloneNotifications(
                     notificationRows(
                         alerts = alerts,
                         onAlertsChange = onAlertsChange,
-                        includeHomework = false,
+                        homeworkDescription = R.string.standalone_homework_alert_description,
                         onOpenPermissions = { permissions = true },
                     )
                 }

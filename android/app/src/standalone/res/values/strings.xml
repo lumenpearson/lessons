@@ -47,4 +47,8 @@
     <string name="standalone_reset_terms">Очистить учебные периоды</string>
     <string name="standalone_reset_terms_detail">Расписание этого года будет использоваться без заданных учебных периодов.</string>
     <string name="standalone_terms_calendar_effect">Уроки по шаблону показываются только в заданных периодах. Пустые периоды пропускаются.</string>
+    <string name="standalone_day_actions">Действия дня</string>
+    <string name="standalone_add_homework">Добавить задание</string>
+    <string name="standalone_homework_invalid">Проверьте предмет и текст. На этот день для предмета может быть только одно задание.</string>
+    <string name="standalone_homework_alert_description">Вечером — о заданиях на завтра, если завтра есть уроки.</string>
 </resources>

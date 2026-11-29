@@ -214,11 +214,12 @@ class LocalClassStoreTest {
     }
 }
 
-/** Only the version changes: opening an authored v1 file must refuse an unregistered upgrade. */
+/** Only the version changes so an unregistered upgrade must preserve the authored file. */
 @Database(
     entities = [LocalClassRow::class, SubjectRow::class, BellScheduleRow::class, BellPeriodRow::class,
-        TemplateRow::class, TermRow::class, DayEditRow::class, LessonEditRow::class, HolidayRow::class],
-    version = 2,
+        TemplateRow::class, TermRow::class, DayEditRow::class, LessonEditRow::class, HolidayRow::class,
+        HomeworkRow::class],
+    version = 3,
     exportSchema = false,
 )
 internal abstract class FutureLocalClassDatabase : RoomDatabase()

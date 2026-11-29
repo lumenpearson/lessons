@@ -6,6 +6,22 @@ place without reopening or redoing anything.
 What every batch before the last two added is in [docs/history.md](docs/history.md),
 newest first.
 
+**29 November 2026 — Homework in the standalone calendar.**
+The selected day offers a local assignment form. The Room 1→2 migration retains
+authored classes and schedules. Assignments use a stable ID, and a subject has
+one assignment per date after Unicode whitespace and case normalization. The
+class revision changes in the same transaction. Calendar and widget projections
+retain homework on days without lessons and on the next school day. The local
+reminder describes its school-day condition.
+
+The focused migration check passed eight cases, including reopen, stale writes
+and duplicate refusal. The reviewed integrated candidate passed 2,228 unique
+Android cases, both assemblies and Detekt. APK identities and the local DEX
+split were checked. Server and console sources are identical to their checked
+standalone base. The APKs use development signing. Installed-device checks,
+editing and removing assignments, personal tasks and diary remain open under
+[#409](https://github.com/lumenpearson/lessons/issues/409).
+
 **29 November 2026 — Standalone local calendar and APK flavors.**
 The integrated candidate for [#409](https://github.com/lumenpearson/lessons/issues/409)
 adds local class creation and editing, recurring lessons with week parity,
@@ -2724,7 +2740,7 @@ The gates, both halves (`CLAUDE.md` requires running both if you touched both):
 cd server  && ruff check app tests scripts migrations   # clean
 cd server  && pytest -q -n auto                          # 3916 tests, ~15 min on the last Windows run
 cd server  && python -m mypy                             # clean, 242 modules
-cd android && ./gradlew test                             # 2227 tests across the six modules
+cd android && ./gradlew test                             # 2228 tests across the six modules
 cd android && ./gradlew detekt                           # no findings beyond the module baselines
 cd android && ./gradlew assembleDebug assembleRelease    # both assembles
 ```

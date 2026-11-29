@@ -16,10 +16,18 @@ internal suspend fun commitSchedule(
     revision: Long,
     @StringRes invalid: Int,
     update: (LocalClassSnapshot) -> LocalClassSnapshot,
+): Int? = commitLocalWrite(invalid) {
+    val draft = authored.draft.copy(schedule = update(authored.draft.schedule))
+    store.update(revision, draft)
+}
+
+@StringRes
+internal suspend fun commitLocalWrite(
+    @StringRes invalid: Int,
+    write: suspend () -> LocalEditResult,
 ): Int? {
     return try {
-        val draft = authored.draft.copy(schedule = update(authored.draft.schedule))
-        when (store.update(revision, draft)) {
+        when (write()) {
             is LocalEditResult.Committed -> null
             is LocalEditResult.Conflict -> R.string.standalone_edit_conflict
             is LocalEditResult.Invalid -> invalid

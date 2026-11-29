@@ -12,6 +12,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -95,6 +96,12 @@ private fun StandaloneCalendar(
     var recurringEditRevision by rememberSaveable { mutableStateOf<Long?>(null) }
     var dayToEdit by rememberSaveable { mutableStateOf<Long?>(null) }
     var dayEditRevision by rememberSaveable { mutableStateOf<Long?>(null) }
+    var dayAction by rememberSaveable { mutableStateOf<LocalDayAction?>(null) }
+    val closeDayAction = {
+        dayToEdit = null
+        dayEditRevision = null
+        dayAction = null
+    }
     val factory = remember(app) {
         viewModelFactory { initializer { WeekViewModel(app.timetable, app.settings) } }
     }
@@ -106,8 +113,7 @@ private fun StandaloneCalendar(
         val date = openDate ?: return@LaunchedEffect
         lessonToEdit = null
         recurringEditRevision = null
-        dayToEdit = null
-        dayEditRevision = null
+        closeDayAction()
         calendar.select(date)
         calendar.setView(ScheduleView.DAY)
         onDateOpened()
@@ -141,13 +147,14 @@ private fun StandaloneCalendar(
             }
             if (!calendarState.isLoading) {
                 LocalCalendarSettings(app.store, authored, calendarState.anchorYear, openDate != null)
-                TextButton(
-                    onClick = {
-                        dayToEdit = calendarState.selected.toEpochDay()
+                val selected = calendarState.selected
+                key(openDate, selected) {
+                    LocalDayMenu(enabled = selected in SchoolYear.boundsAt(selected)) { action ->
+                        dayToEdit = selected.toEpochDay()
                         dayEditRevision = authored.revision
-                    },
-                    enabled = calendarState.selected in SchoolYear.boundsAt(calendarState.selected),
-                ) { Text(correctedString(R.string.standalone_edit_date)) }
+                        dayAction = action
+                    }
+                }
             }
         }
         WeekScreen(Modifier.weight(1f), calendar)
@@ -168,16 +175,15 @@ private fun StandaloneCalendar(
     }
     val editorDay = dayToEdit
     val editorRevision = dayEditRevision
-    if (editorDay != null && editorRevision != null) {
-        LocalDateOverrideDialog(
+    val action = dayAction
+    if (editorDay != null && editorRevision != null && action != null) {
+        LocalDayActionDialog(
             store = app.store,
             authored = authored,
             date = LocalDate.ofEpochDay(editorDay),
             revision = editorRevision,
-            onClose = {
-                dayToEdit = null
-                dayEditRevision = null
-            },
+            action = action,
+            onClose = closeDayAction,
         )
     }
 }

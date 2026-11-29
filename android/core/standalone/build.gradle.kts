@@ -31,6 +31,14 @@ kotlin {
 
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 
+// The upgrade regression reconstructs an old database from this exported schema.
+tasks.withType<Test>().configureEach {
+    val legacySchema = "schemas/com.lumenpearson.lessons.core.standalone.LocalClassDatabase/1.json"
+    inputs.file(layout.projectDirectory.file(legacySchema))
+        .withPropertyName("authoredV1Schema")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
 dependencies {
     api(project(":core:model"))
     api(libs.kotlinx.coroutines.android)

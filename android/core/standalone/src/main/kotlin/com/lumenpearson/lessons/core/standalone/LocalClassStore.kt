@@ -20,7 +20,7 @@ class LocalClassStore internal constructor(
         .map { read() }.distinctUntilChanged()
 
     suspend fun read(): AuthoredLocalClass? = database.withTransaction {
-        database.classDao().read()?.authored(database.templateDao().readRows(), database.editsDao().readRows())
+        database.classDao().read()?.let { authored(it) }
     }
 
     suspend fun create(initial: LocalClassDraft): LocalEditResult {
@@ -36,7 +36,7 @@ class LocalClassStore internal constructor(
             replaceSchedule(draft.schedule)
             val saved = row.copy(committedAtMillis = clock.millis())
             dao.update(saved)
-            LocalEditResult.Committed(saved.authored(database.templateDao().readRows(), database.editsDao().readRows()))
+            LocalEditResult.Committed(authored(saved))
         }
     }
 
@@ -54,9 +54,42 @@ class LocalClassStore internal constructor(
                 revision = Math.addExact(existing.revision, 1L), committedAtMillis = clock.millis(),
                 defaultBellScheduleId = draft.schedule.defaultBellScheduleId)
             dao.update(saved)
-            LocalEditResult.Committed(saved.authored(database.templateDao().readRows(), database.editsDao().readRows()))
+            LocalEditResult.Committed(authored(saved))
         }
     }
+
+    /** Adds an assignment to the same visible revision as the schedule it belongs to. */
+    suspend fun addHomework(expectedRevision: Long, draft: LocalHomeworkDraft): LocalEditResult {
+        val invalid = LocalEditResult.Invalid(LocalClassValidationError.HOMEWORK)
+        val row = draft.row() ?: return invalid
+        return database.withTransaction {
+            val classes = database.classDao()
+            val existing = classes.read()
+            if (existing == null || existing.revision != expectedRevision) {
+                return@withTransaction LocalEditResult.Conflict(existing?.revision)
+            }
+            val assignments = database.homeworkDao()
+            if (assignments.exists(row.dateEpoch, row.subjectKey)) return@withTransaction invalid
+            assignments.insert(row.copy(subject = preferredHomeworkSubject(row)))
+            val saved = existing.copy(
+                revision = Math.addExact(existing.revision, 1L),
+                committedAtMillis = clock.millis(),
+            )
+            classes.update(saved)
+            LocalEditResult.Committed(authored(saved))
+        }
+    }
+
+    private suspend fun preferredHomeworkSubject(row: HomeworkRow): String {
+        val template = database.templateDao()
+        val known = template.subjects().firstOrNull { homeworkSubjectKey(it.name) == row.subjectKey }?.name
+        return known ?: template.entries().firstOrNull { homeworkSubjectKey(it.subject) == row.subjectKey }?.subject
+            ?: row.subject
+    }
+
+    private suspend fun authored(row: LocalClassRow): AuthoredLocalClass = row.authored(
+        database.templateDao().readRows(), database.editsDao().readRows(), database.homeworkDao().read(),
+    )
 
     private suspend fun replaceSchedule(snapshot: LocalClassSnapshot) {
         val templateDao = database.templateDao()

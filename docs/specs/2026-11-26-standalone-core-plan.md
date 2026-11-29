@@ -123,6 +123,41 @@ Deliverable: scenario 5 local-class candidate; homework/tasks and diary remain u
 
 Deliverable: #409 scope, subject to delivery/acceptance; sharing/export/migration excluded.
 
+### First local records increment: authored homework
+
+This increment uses the [standalone core design](2026-11-26-standalone-core-design.md).
+Keep the authored class and its schedule when opening a version 1 database.
+Homework uses a stable row ID. Its unique key is the class, due date and
+canonical subject. Use the same spelling for the class's known subject and
+retain the user's text across schedule or bell edits.
+
+1. In `core:standalone`, add a Robolectric case in `LocalHomeworkMigrationTest`.
+   Install the schema from the exported `1.json`, seed an authored class and
+   day change, then open with the current Room builder. Expect that both rows
+   survive and `authored_homework` is present. The version 1 build should fail
+   because the table is absent.
+2. Change `LocalClassDatabase.kt` to version 2 and register a 1→2 migration
+   for `authored_homework`. Store a stable ID, class slot, due date, canonical
+   subject key, display subject and text. The sole foreign key points at the
+   class because schedule edits replace the subject rows. Export `2.json`
+   and keep `1.json`.
+   Move the existing missing-migration fixture to version 3 so it still
+   tests refusal and preservation.
+3. Add homework reads and writes to `LocalClassStore.kt`. Use the stored
+   class revision to reject stale edits in the existing Room transaction.
+   Require nonempty subject and text within the server's 120 and 4,000
+   character bounds. Reports must show that duplicate assignments are
+   refused and that a recurring schedule edit leaves homework intact.
+4. In `LocalTimetableProjection.kt`, attach stored homework to every
+   requested date, including a holiday or day off. Read it from the same
+   committed revision as the schedule. The standalone app reuses
+   `HomeworkItem` for calendar and alert presentation and supplies a local
+   assignment list and editor without calling the server graph.
+5. Check a non-teaching due date, reopen, stale writes and revision
+   invalidation in the focused tests. Run a complete Android candidate
+   check before review. Personal tasks and diary remain the next
+   increments after homework.
+
 ## Gates and handover
 
 Run focused pytest/JVM/Room checks, then required full lint/tests/assemblies and measured

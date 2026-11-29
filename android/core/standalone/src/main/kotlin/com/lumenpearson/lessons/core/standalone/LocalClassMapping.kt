@@ -63,7 +63,11 @@ internal fun LocalClassSnapshot.editRows(): EditRows = EditRows(
     },
 )
 
-internal fun LocalClassRow.authored(template: TemplateRows, edits: EditRows): AuthoredLocalClass {
+internal fun LocalClassRow.authored(
+    template: TemplateRows,
+    edits: EditRows,
+    homework: List<HomeworkRow>,
+): AuthoredLocalClass {
     val periods = template.periods.groupBy { it.scheduleId }
     val snapshot = LocalClassSnapshot(
         holidays = edits.holidays.associate {
@@ -92,6 +96,8 @@ internal fun LocalClassRow.authored(template: TemplateRows, edits: EditRows): Au
                 it.subject, it.room, it.teacher, it.note) }
         },
     )
-    return AuthoredLocalClass(UUID.fromString(classId), revision, Instant.ofEpochMilli(committedAtMillis),
-        LocalClassDraft(name, timeZoneId, snapshot))
+    return AuthoredLocalClass(
+        UUID.fromString(classId), revision, Instant.ofEpochMilli(committedAtMillis),
+        LocalClassDraft(name, timeZoneId, snapshot), homework.map(HomeworkRow::authored),
+    )
 }

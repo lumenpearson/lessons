@@ -72,7 +72,7 @@ import com.lumenpearson.lessons.core.designsystem.theme.Reveal
 internal fun LazyListScope.notificationRows(
     alerts: AlertPreferences,
     onAlertsChange: ((AlertPreferences) -> AlertPreferences) -> Unit,
-    includeHomework: Boolean = true,
+    @StringRes homeworkDescription: Int = R.string.settings_alert_homework_description,
     onOpenPermissions: () -> Unit,
 ) {
     // One row for every permission this app needs rather than the one it used
@@ -148,26 +148,24 @@ internal fun LazyListScope.notificationRows(
                     },
                 )
             }
-            if (includeHomework) {
-                GroupSwitchItem(
-                    title = correctedString(R.string.settings_alert_homework),
-                    subtitle = correctedString(R.string.settings_alert_homework_description),
-                    icon = Icons.AutoMirrored.Rounded.MenuBook,
+            GroupSwitchItem(
+                title = correctedString(R.string.settings_alert_homework),
+                subtitle = correctedString(homeworkDescription),
+                icon = Icons.AutoMirrored.Rounded.MenuBook,
+                tone = accentTone(3),
+                checked = alerts.homeworkReminder,
+                onCheckedChange = { on -> onAlertsChange { it.copy(homeworkReminder = on) } },
+            )
+            Reveal(visible = alerts.homeworkReminder) {
+                GroupTimeItem(
+                    title = correctedString(R.string.settings_alert_homework_at),
+                    icon = Icons.Rounded.Schedule,
                     tone = accentTone(3),
-                    checked = alerts.homeworkReminder,
-                    onCheckedChange = { on -> onAlertsChange { it.copy(homeworkReminder = on) } },
+                    minutesOfDay = alerts.homeworkAtMinutes,
+                    onMinutesOfDayChange = { minutes ->
+                        onAlertsChange { it.copy(homeworkAtMinutes = minutes) }
+                    },
                 )
-                Reveal(visible = alerts.homeworkReminder) {
-                    GroupTimeItem(
-                        title = correctedString(R.string.settings_alert_homework_at),
-                        icon = Icons.Rounded.Schedule,
-                        tone = accentTone(3),
-                        minutesOfDay = alerts.homeworkAtMinutes,
-                        onMinutesOfDayChange = { minutes ->
-                            onAlertsChange { it.copy(homeworkAtMinutes = minutes) }
-                        },
-                    )
-                }
             }
         }
     }

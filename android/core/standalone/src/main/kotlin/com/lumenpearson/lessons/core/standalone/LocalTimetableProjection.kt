@@ -1,6 +1,8 @@
 package com.lumenpearson.lessons.core.standalone
 
+import com.lumenpearson.lessons.core.model.HomeworkItem
 import com.lumenpearson.lessons.core.model.SchoolClassInfo
+import com.lumenpearson.lessons.core.model.SchoolDay
 import com.lumenpearson.lessons.core.model.SchoolYear
 import com.lumenpearson.lessons.core.model.TermKind
 import com.lumenpearson.lessons.core.model.Timetable
@@ -25,10 +27,11 @@ class LocalTimetableProjection(private val clock: Clock = Clock.systemUTC()) {
         require(days > 0) { "A projected window must contain at least one day" }
         val end = start.plusDays(days.toLong() - 1L)
         val schedule = authored.draft.schedule
+        val homework = authored.homework.groupBy(AuthoredHomework::dueOn)
         val timetable = Timetable(
             schoolClass = schoolClass(authored, SchoolYear.openingYearOf(start)),
-            days = LocalScheduleResolver.resolve(schedule, start, days),
-            nextSchoolDay = LocalScheduleResolver.nextSchoolDay(schedule, end),
+            days = LocalScheduleResolver.resolve(schedule, start, days).map { withHomework(it, homework) },
+            nextSchoolDay = LocalScheduleResolver.nextSchoolDay(schedule, end)?.let { withHomework(it, homework) },
             syncedAtEpochMillis = authored.committedAt.toEpochMilli(),
         )
         return LocalTimetableSnapshot(authored.classId, authored.revision, start..end, timetable)
@@ -42,6 +45,11 @@ class LocalTimetableProjection(private val clock: Clock = Clock.systemUTC()) {
 
     fun currentYear(authored: AuthoredLocalClass): LocalTimetableSnapshot =
         year(authored, SchoolYear.openingYearOf(today(authored)))
+
+    private fun withHomework(day: SchoolDay, assignments: Map<LocalDate, List<AuthoredHomework>>): SchoolDay {
+        val homework = assignments[day.date] ?: return day
+        return day.copy(homework = homework.map { HomeworkItem(it.subject, it.text) })
+    }
 
     private fun schoolClass(authored: AuthoredLocalClass, openingYear: Int? = null): SchoolClassInfo {
         // Refuse before the compatibility model's zone getter could silently choose the device's zone.
