@@ -21,6 +21,7 @@ test had to change.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
@@ -37,6 +38,11 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
+# A single window for the whole post-commit notification, including all recipients.
+POST_COMMIT_NOTICE_SECONDS = 5.0
+# Closing can start while an expired notice unwinds, so it gets a separate grace period.
+POST_COMMIT_CLOSE_SECONDS = 1.0
+
 
 def build_bot() -> Bot:
     """The bot every sender uses: this deployment's token, and HTML as its parse mode."""
@@ -50,7 +56,7 @@ def build_bot() -> Bot:
     )
 
 
-async def close_bot(bot: Any) -> None:
+async def close_bot(bot: Any, *, timeout: float | None = None) -> None:
     """Close the HTTP session a bot built for one job opened.
 
     ``getattr`` because the tests hand the callers fakes, and a fake without a
@@ -58,7 +64,8 @@ async def close_bot(bot: Any) -> None:
     """
     bot_session = getattr(bot, "session", None)
     if bot_session is not None:
-        await bot_session.close()
+        async with asyncio.timeout(timeout):
+            await bot_session.close()
 
 
 async def send(messages: Sequence[tuple[int, str]]) -> list[bool]:
@@ -93,7 +100,7 @@ async def send(messages: Sequence[tuple[int, str]]) -> list[bool]:
                 delivered.append(True)
     finally:
         try:
-            await close_bot(bot)
+            await close_bot(bot, timeout=POST_COMMIT_CLOSE_SECONDS)
         except Exception as error:  # noqa: BLE001 - see the docstring
             # A close that raises after delivery must not lose `delivered`:
             # the caller (`health._tell`) would read the exception as nobody
@@ -146,6 +153,6 @@ async def notify_class(
         return 0
     finally:
         try:
-            await close_bot(bot)
+            await close_bot(bot, timeout=POST_COMMIT_CLOSE_SECONDS)
         except Exception as error:  # noqa: BLE001 - see the docstring
             log.warning("could not close the bot: %s", type(error).__name__)

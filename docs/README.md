@@ -13,6 +13,7 @@ neighbour — if the answer is not here it is in the code, and there is usually 
 | want to run the whole thing locally | [build.md](build.md), "From a clone to a working pair" |
 | want to build the APK | [build.md](build.md) |
 | are deploying the server | [deploy.md](deploy.md) |
+| are comparing hosting locations and data flows | [Data residency choices](specs/2026-10-11-data-in-russia-design.md) |
 | are writing code | [architecture.md](architecture.md), then [CLAUDE.md](../CLAUDE.md) and [CONTRIBUTING.md](../CONTRIBUTING.md) |
 | are proposing a new kind of test, a new check in CI or a new shape of the build | [engineering.md](engineering.md) |
 | are writing a client for the API | [api.md](api.md) |
@@ -35,6 +36,7 @@ neighbour — if the answer is not here it is in the code, and there is usually 
 | [design.md](design.md) | the design system: what was taken from Essentials, what was fixed, and the reasoning behind every visible decision in the interface |
 | [diaries.md](diaries.md) | which electronic diary every region of Russia runs in September 2026, how a client signs in to each platform, and what that means for a second provider; **not about this project's own code** — the survey a future provider is written from — except for one section, the region catalog the server and the app read, which is generated from this survey |
 | [history.md](history.md) | **not a reference — the record.** Every batch [HANDOVER.md](../HANDOVER.md) no longer carries, newest first, in the words of its close-out, and what `HANDOVER.md`'s numbered sections no longer need. True of the commit each section names and never brought up to date, so it is the one document here that is not checked against today's code |
+| [Earlier agent guidance](history.md#agent-guidance-before-the-648-compaction) | incident histories and examples from the guide that preceded the current [CLAUDE.md](../CLAUDE.md), including the [Alembic revision history](history.md#the-alembic-chain-through-0019) |
 | [diaries/](diaries/) | **the reference pages of [diaries.md](diaries.md)**: one page per platform with its hosts, sign-in flows, headers and the full route table read out of the open-source clients, and one page with the evidence for every region. Nothing in them has been tried against a live diary |
 | [specs/](specs/) | **not a reference — designs agreed with the owner before they were built**, one file per programme, dated, and the implementation plan of each sub-project beside its design (`*-plan.md`, task by task, with the tests and commands it is checked by). A design says what was decided and why; once the work lands, the reference documents above describe what is true and the spec and its plans stay as the record of the decision |
 | [legal/](legal/) | **not a document — the terms of use and the privacy policy the app links and bundles.** `*.ru.md` is the source, `*.en.md` the translation, `legal.json` names the edition and the date it applies from. They describe what this code does, and a fork that runs its own server rewrites the passages marked `FORK` — [build.md](build.md#the-terms-and-the-privacy-policy-the-app-links) |

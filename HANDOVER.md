@@ -6,42 +6,55 @@ place without reopening or redoing anything.
 What every batch before the last two added is in [docs/history.md](docs/history.md),
 newest first.
 
+**30 November 2026 — Maintenance and compatibility checks.**
+
+Event, homework and access changes finish promptly after commit when Telegram
+stops answering. The tick leaves later reminders due when the send budget
+expires. SQLite rolls back a failed commit before returning the connection to
+the pool. Diary diagnostics identify a refused proxy tunnel, and NetSchool
+school search reads the address field in both supported forms.
+
+On Android, reopening the audit sheet starts a fresh visit, and issuing a link
+code while Telegram finishes linking reconciles with one read for the same
+device. The repository checks installed v1 API compatibility against the PR base,
+classifies new Alembic revisions by rollout order and keeps historical incident
+detail in the docs archive. The [data residency comparison](docs/specs/2026-10-11-data-in-russia-design.md)
+records the options an operator can choose and the work a move needs.
+
+The full server run passed 3,909 tests with 17 expected skips. Ruff and mypy
+passed. Android passed 2,246 unique JVM cases across six modules, both assemblies
+and Detekt. Moving the test scratch directory corrected Windows Room's path
+failure. Independent review verified the final fixes to v1 request constraints
+and Alembic inline constraints. Record integrated CI and the deployed source in
+this batch's promotion PR.
+
 **29 November 2026 — Combined Console, Android transport and standalone delivery.**
-The current delivery candidate in [#786](https://github.com/lumenpearson/lessons/pull/786)
-combines Console 6c and its Stop-race correction (#784, #785, #787) with the
-reviewed Android 5c, shared schedule resolver, authored Room store and standalone
-calendar, homework and personal-task work. The controlled source handoff is
-`b0ec0918`; the Console correction is `c16ece2`. Later work in the source owner's
-checkout is separate and must not enter this candidate.
 
-Android, server and shared runtime inputs match the accepted source cohort.
-The retained final Android check passed 2,232 unique JVM cases across six modules,
-both assemblies for standard and standalone, six Detekt reports and the report
-count check. The full server report contains 3,899 passes and 17 expected skips;
-Ruff and mypy passed. Two exported Room schemas acquired CRLF during checkout;
-their contents were equal and their bytes were restored to the frozen LF inputs.
-The final composed Console suite passed all 59 cases in 21.76 seconds and locked
-offline Ruff passed. Both owned command jobs ended with no pending operations;
-all 34 frozen inputs still matched. Independent final composition review found
-no P1/P2 blocker, including the flavor/build interfaces, migration chain and
-Host Stop/check ownership. Exact-head CI, dev/master promotion and new-source
-production observation remain delivery gates; record their actual results in
-this batch's PR description.
+Working PR #786 passed all nine CI jobs on `9690443b` and merged into persistent
+`dev` as `72661172`. Its promotion PR #788 passed all nine CI jobs and merged
+normally into `master` as `6cadc08a`, with the reviewed tree `03324912`.
+Master push CI 46264157674 also passed every job.
 
-The predecessor is delivered: #783 merged as master `13d7200`, whose push CI
-passed all nine jobs. Production source and all four aliases were checked, eight
-health/warmup requests passed, and deployment/project runtime queries both
-returned zero errors and fatals for the same fixed 30-minute window on
-29 November. The legacy alias was repaired once with independent readback.
-Main accepted that evidence and owns #769, #771 and #776 closeout. Earlier dated
-notes below describe consumed attempts and are superseded by these receipts.
+The exact production deployment is READY for `6cadc08a`. The 29 November
+observation verified all four service bindings. The legacy alias was converged
+once and read back. Eight unique health and warmup requests returned HTTP 200
+with API version 1. Warmup confirmed schema `0019` and v2 enabled. Both complete
+runtime queries covered 12:44:16–13:14:16 UTC and returned zero errors and fatals.
+The programme owner independently checked the receipt and released both scopes.
 
-The VPS recipe (#407) is written and reviewed; a live VPS trial is still a
-programme acceptance step. Native streaming/device acceptance (#770), Console
-Host/device acceptance (#782), standalone signed installation and remaining
-reminder/diary scenarios (#409), relay provider evidence (#408), family trials
-and v1 retirement remain open. The locally built APKs use development signing.
-No production or installed-device acceptance is inferred from builds or tests.
+#407, #773, #774, #775, #777, #778, #779, #784, #785 and #787 are closed on GitHub
+with completed reasons and linked to #788. #273 carries the current programme
+checkpoint. Project 6 recorded all ten issues and the promotion as Done on
+29 November. The operator matched their 66 field values after reloading the
+project and released the browser slot.
+
+The VPS trial, foreground stream and Console Host device checks,
+signed standalone installation, live diary and relay acceptance, family tests,
+and v1 retirement retain their existing tracking issues.
+
+[Working PR #786](https://github.com/lumenpearson/lessons/pull/786) ·
+[Promotion #788](https://github.com/lumenpearson/lessons/pull/788) ·
+[Master CI](https://github.com/lumenpearson/lessons/actions/runs/46264157674)
 
 **29 November 2026 — Personal tasks from standalone homework.**
 From the calendar day actions, choose a homework assignment to create a
@@ -2863,9 +2876,9 @@ The gates, both halves (`CLAUDE.md` requires running both if you touched both):
 
 ```bash
 cd server  && ruff check app tests scripts migrations   # clean
-cd server  && pytest -q -n auto                          # 3916 tests, ~15 min on the last Windows run
+cd server  && pytest -q -n auto                          # 3926 tests, ~15 min on the last Windows run
 cd server  && python -m mypy                             # clean, 242 modules
-cd android && ./gradlew test                             # 2232 tests across the six modules
+cd android && ./gradlew test                             # 2246 tests across the six modules
 cd android && ./gradlew detekt                           # no findings beyond the module baselines
 cd android && ./gradlew assembleDebug assembleRelease    # both assembles
 ```

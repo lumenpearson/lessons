@@ -61,6 +61,7 @@ answer, worded by the one table as every refusal is.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
@@ -74,7 +75,7 @@ from protobuf import Message
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.exc import StaleDataError
 
-from app import di, wording
+from app import di, telegram_send, wording
 from app.api.deps import caller_bucket
 from app.config import Settings
 from app.contract.lessons.v2.errors_pb import ErrorReason
@@ -271,11 +272,19 @@ async def stream(
 
 
 async def _run_effects(call: Call) -> None:
-    for effect in call.effects:
-        try:
-            await effect()
-        except Exception:
-            log.warning("an effect of %s failed after its commit", call.method.key, exc_info=True)
+    if not call.effects:
+        return
+    try:
+        async with asyncio.timeout(telegram_send.POST_COMMIT_NOTICE_SECONDS):
+            for effect in call.effects:
+                try:
+                    await effect()
+                except Exception:
+                    log.warning(
+                        "an effect of %s failed after its commit", call.method.key, exc_info=True
+                    )
+    except TimeoutError:
+        log.warning("the post-commit notice budget for %s expired", call.method.key)
 
 
 async def invoke(

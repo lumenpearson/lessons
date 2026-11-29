@@ -34,9 +34,14 @@ From `server/` (Python 3.12):
 ```
 ruff check app tests scripts migrations
 python -m mypy
+python -m scripts.check_openapi_v1 --pull-request
 pytest -q -n auto
 python scripts/check_test_counts.py server --junit work/pytest.xml
 ```
+
+The `--pull-request` comparison requires GitHub's pull request event JSON. For a
+local comparison, use `python -m scripts.check_openapi_v1 --base` with the
+snapshot from the target commit.
 
 From `android/` (JDK 21, compileSdk 37, wrapper Gradle; Python 3.12 for the report check):
 
@@ -48,7 +53,7 @@ From `android/` (JDK 21, compileSdk 37, wrapper Gradle; Python 3.12 for the repo
 python ../server/scripts/check_test_counts.py android --root .
 ```
 
-CI is exactly: ruff, `python -m mypy`, pytest `-n auto`, `./gradlew test`, both assembles,
+CI runs ruff, mypy, the v1 OpenAPI comparison on pull requests, pytest `-n auto`, `./gradlew test`, both assembles,
 `./gradlew detekt`, the two completed-report count checks above, and the path-filtered «Contract (Buf)» job when `proto/`, `buf.*` or `server/app/contract/` changed
 (or the workflow, or an unknown commit range).
 `./gradlew lint` is **not** a gate.

@@ -9,6 +9,7 @@ with are ``app/wording.py``'s.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Any
 
@@ -16,7 +17,7 @@ from dishka.integrations.fastapi import FromDishka
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app import wording
+from app import telegram_send, wording
 from app.api.deps import current_class
 from app.api.manage._common import Actor, admin_actor
 from app.api.routing import DishkaAnnotatedRoute
@@ -43,9 +44,7 @@ def _build_bot() -> Any | None:
     """
     if not get_settings().bot_token:
         return None
-    from app.telegram_send import build_bot
-
-    return build_bot()
+    return telegram_send.build_bot()
 
 
 async def _tell(telegram_id: int, text: str) -> None:
@@ -61,14 +60,13 @@ async def _tell(telegram_id: int, text: str) -> None:
     if bot is None:
         return
     try:
-        await bot.send_message(telegram_id, text)
+        async with asyncio.timeout(telegram_send.POST_COMMIT_NOTICE_SECONDS):
+            await bot.send_message(telegram_id, text)
     except Exception as error:  # noqa: BLE001 - see the docstring
         log.warning("could not tell %s about the decision: %s", telegram_id, type(error).__name__)
     finally:
         try:
-            bot_session = getattr(bot, "session", None)
-            if bot_session is not None:
-                await bot_session.close()
+            await telegram_send.close_bot(bot, timeout=telegram_send.POST_COMMIT_CLOSE_SECONDS)
         except Exception as error:  # noqa: BLE001 - closing cannot undo the decision
             log.warning(
                 "could not close decision notice bot for %s: %s", telegram_id, type(error).__name__

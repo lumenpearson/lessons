@@ -124,6 +124,10 @@ HINT_PROXIED = (
     "Регион мог закрыть доступ с адреса прокси — переведите его на прямой маршрут "
     "(via_proxy в regions.py)."
 )
+HINT_PROXY_REFUSAL = (
+    "Прокси отказал в установлении туннеля. Проверьте правила доступа (ACL) "
+    "и авторизацию на прокси."
+)
 HINT_DIRECT = (
     "Регион мог закрыть доступ с адреса сервера — проверьте его через прокси и, "
     "если отвечает, включите via_proxy в regions.py."
@@ -175,9 +179,8 @@ class Result:
     #: and ``round_trip_ms`` are.
     timed_out: bool = False
     #: What the owner can do, for a check whose remedy depends on how it
-    #: failed: a region's check sets it from the route its probe took, never
-    #: from the reason's wording, which is free to change. Never written to
-    #: ``health_checks``.
+    #: failed: a region's check sets it from the route and the kind of
+    #: failure. Never written to ``health_checks``.
     hint: str = ""
 
 
@@ -433,6 +436,8 @@ async def check_diary_region(
             FAILING, f"no answer {way}: {type(failure).__name__}", timed_out=True, hint=hint
         )
     except httpx.HTTPError as failure:
+        if proxy is not None and isinstance(failure, httpx.ProxyError):
+            return Result(FAILING, "proxy refused the tunnel: ProxyError", hint=HINT_PROXY_REFUSAL)
         return Result(FAILING, f"no answer {way}: {type(failure).__name__}", hint=hint)
     round_trip = round((loop.time() - started) * 1000)
     if looks_refused(response):

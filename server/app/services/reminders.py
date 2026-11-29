@@ -18,6 +18,7 @@ the tick that overlaps.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 from datetime import UTC, datetime, timedelta
@@ -406,14 +407,28 @@ async def _digest_text(
     return render_evening(next_day, today, done_subjects)
 
 
-async def send_due(session: AsyncSession, bot: Any, now_utc: datetime) -> dict[str, int]:
-    """One tick: send everything due and account for it. Safe to repeat."""
+def _has_send_time(deadline: float | None) -> bool:
+    return deadline is None or asyncio.get_running_loop().time() < deadline
+
+
+async def send_due(
+    session: AsyncSession, bot: Any, now_utc: datetime, *, deadline: float | None = None
+) -> dict[str, int]:
+    """Send due reminders within the tick's monotonic send window.
+
+    Each delivery uses the same deadline. Later rows remain due if it expires.
+    A row already claimed for delivery retains its mark even if its send times out.
+    """
     from aiogram.exceptions import TelegramForbiddenError
 
     counts = {"morning": 0, "evening": 0, "tasks": 0, "failed": 0}
     cache: dict[tuple[Any, ...], Any] = {}
+    if not _has_send_time(deadline):
+        return counts
 
     for settings, school_class, kind in await due_digests(session, now_utc):
+        if not _has_send_time(deadline):
+            return counts
         today = local_now(now_utc, school_class).date()
         # Claimed before the send, and the claim is what decides whether this
         # tick may send at all: a crash between here and the send loses one
@@ -442,7 +457,8 @@ async def send_due(session: AsyncSession, bot: Any, now_utc: datetime) -> dict[s
         if text is None:
             continue
         try:
-            await bot.send_message(settings.telegram_id, text)
+            async with asyncio.timeout_at(deadline):
+                await bot.send_message(settings.telegram_id, text)
         except TelegramForbiddenError:
             # They blocked the bot. Nothing will ever reach them again, so
             # stop trying rather than fail on every tick for the rest of time.
@@ -456,7 +472,11 @@ async def send_due(session: AsyncSession, bot: Any, now_utc: datetime) -> dict[s
         else:
             counts[kind] += 1
 
+    if not _has_send_time(deadline):
+        return counts
     for task, school_class in await due_task_reminders(session, now_utc):
+        if not _has_send_time(deadline):
+            return counts
         today = local_now(now_utc, school_class).date()
         # Claimed the same way a digest is, and for the same reason: marking
         # before sending answers the tick that dies, only the database answers
@@ -464,7 +484,8 @@ async def send_due(session: AsyncSession, bot: Any, now_utc: datetime) -> dict[s
         if not await claim_task(session, task):
             continue
         try:
-            await bot.send_message(task.telegram_id, render_task_reminder(task, today))
+            async with asyncio.timeout_at(deadline):
+                await bot.send_message(task.telegram_id, render_task_reminder(task, today))
         except Exception:  # noqa: BLE001 - same reasoning as above
             log.warning("could not send task reminder to %s", task.telegram_id, exc_info=True)
             counts["failed"] += 1

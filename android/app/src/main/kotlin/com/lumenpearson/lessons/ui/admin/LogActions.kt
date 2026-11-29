@@ -7,6 +7,17 @@ internal class LogActions(
     private val plumbing: ManagementPlumbing,
     private val repository: ManageRepository,
 ) {
+    private var visit = 0L
+
+    fun openLog() {
+        visit++
+        load(LogPosition(), emptyList(), opening = true)
+    }
+
+    fun closeLog() {
+        visit++
+    }
+
     fun loadLog() = load(LogPosition(), emptyList())
 
     fun showNextLogPage() {
@@ -26,10 +37,17 @@ internal class LogActions(
         load(target, previous.dropLast(1))
     }
 
-    private fun load(position: LogPosition, previous: List<LogPosition>) {
-        if (plumbing.state.value.log.loading) return
-        plumbing.read({ it.copy(log = it.log.copy(loading = true, failure = null)) }) {
+    private fun load(position: LogPosition, previous: List<LogPosition>, opening: Boolean = false) {
+        if (!opening && plumbing.state.value.log.loading) return
+        val requestVisit = visit
+        plumbing.read({
+            if (opening) it.copy(log = Remote(loading = true), logNavigation = LogNavigation())
+            else it.copy(log = it.log.copy(loading = true, failure = null))
+        }) {
+            if (requestVisit != visit) return@read
             val result = request(repository) { log(pageToken = position.token) }
+            // An old visit can receive even a session-ending refusal after the sheet reopens.
+            if (requestVisit != visit) return@read
             finish(result) { current, value, failure ->
                 current.copy(
                     log = Remote(value ?: current.log.value, false, failure),

@@ -133,13 +133,16 @@ that remedy.
 
 **Here.** v2 is a proto contract checked by `buf lint` and `buf breaking` against the base on
 every pull request that touches it, with `test_contract.py` holding what Buf cannot read
-(#299). **v1 has no such check.** Its schema is whatever FastAPI builds from
-`server/app/schemas/`, nothing compares it with the previous one, and the app's JSON tests
-decode payloads copied by hand from those schemas (`BundleJsonTest`), so a field renamed on
-the server and in that copy passes both suites while every installed APK stops reading it.
-`MIN_CLIENT_VERSION` can refuse an old client, which is a lock, not a compatibility rule.
-The pull request template now asks the question; a check would answer it. Left: v1's schema
-against the base's (#638), and payloads both halves read instead of copies (#639).
+(#299). The server checks that `openapi-v1.json` matches FastAPI's v1 phone API and compares it
+against the pull request's pinned base (#638). From `server/`, regenerate it with
+`python -m scripts.check_openapi_v1 --write`. The check catches removed operations and
+response fields, narrower schema constraints, and new required request inputs. Document an
+intentional break in the pull request with its required minimum Android version code and
+rollout. The current minimum-client gate applies to v2. Explain how the rollout protects
+clients that still call v1 before approving an exception. This comparison checks defined
+schema properties. Untyped dictionaries such as health and warmup still rely on explicit
+behavior tests. The server and Android app need shared response fixtures in place of hand-written JSON
+copies (#639).
 
 ### One service, two versions, compared on the same data
 
@@ -290,9 +293,10 @@ deployment within the next tick, but only once an external cron has called it an
 what the self-check covers. A failed deployment is undone by promoting the previous one
 by hand. Left: #641.
 
-The migration rule — additive before the merge, a constraint after — is the same lesson as
-Airbnb's compatibility checks, written for a schema: the side a revision goes on is declared
-in prose today and checked by nobody (#642).
+The migration rule follows the same compatibility principle. Revisions after `0019`
+declare `MERGE_SIDE` and document any removal of stored data in `DESTROYS`. The server suite
+compares those declarations with the source of the upgrade operations without importing
+revisions or connecting to a database (#642).
 
 ### Switches, not reverts
 
@@ -432,9 +436,9 @@ plan per sub-project; every defect gets an issue before its fix; the agent confi
 one agent per area that has produced a defect; and the server's tests read the documents —
 the migration head in every one of them (`test_schema_version.py`), the CI paths against what
 the suite reads (`test_ci_paths.py`). None of that is in anything Airbnb has published. The
-cost this repository pays that a company does not is context: `CLAUDE.md` is read by every
-session and is long enough that a third of it is the record of how a rule was learnt rather
-than the rule.
+cost this repository pays that a company does not is context. Every session reads
+`CLAUDE.md`. #648 shortened the active guide and moved its earlier examples and incident
+history to the [guidance archive](history.md#agent-guidance-before-the-648-compaction).
 
 **Where this goes past Airbnb.** Airbnb's Swift skill keeps the rules a formatter cannot fix.
 The rule here is sharper and checkable: **a trap that a test or a lint rule holds is one line
@@ -444,8 +448,7 @@ can, because …» — so the answer exists when the paragraph is cut. And the d
 agents read get the tests the other documents already have: that every file, test and command
 an agent names exists (#661), that the gate commands are one list across `CLAUDE.md`,
 `settings.json` and `ci.yml` (#659; bare `pytest` was in two of the three), and that the test
-counts are one generated fact rather than seven hand-edited copies (#660). Left: the cut
-itself (#648).
+counts are one generated fact rather than seven hand-edited copies (#660).
 
 For #661, `test_instruction_references.py` now holds current inline navigation in
 CLAUDE/AGENTS and every Markdown document under .claude against public source names

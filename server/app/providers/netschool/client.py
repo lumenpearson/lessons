@@ -599,8 +599,8 @@ class NetSchoolClient:
         A row is kept only with an ``id`` that is a JSON integer and a name
         that is non-blank text. ``isinstance(True, int)`` is true in Python, so
         a row whose id was ``true`` used to be kept as the school with id 1.
-        ``address`` is the server's ``addressString`` where it gave one: it is
-        what tells apart the many «Школа № 5» of one region. The phone's own
+        The upstream sends nullable ``address``. Use non-blank text there
+        before checking the legacy ``addressString`` key. The phone's own
         search reads the same rows by the same rule
         (``tests/vectors/diary_protocol.json``).
         """
@@ -618,13 +618,13 @@ class NetSchoolClient:
             name = row.get("name")
             if school_id is None or not isinstance(name, str) or not name.strip():
                 continue
-            address = row.get("addressString")
+            address = row.get("address")
             if not isinstance(address, str) or not address.strip():
-                address = None
+                address = row.get("addressString")
             out.append({
                 "id": school_id,
                 "name": name.strip(),
-                "address": address.strip() if address else None,
+                "address": (address.strip() or None) if isinstance(address, str) else None,
             })
         return out
 
