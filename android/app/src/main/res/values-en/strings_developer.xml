@@ -47,7 +47,6 @@
     <string name="developer_check_keystore">Keystore</string>
     <string name="developer_check_network">Network</string>
     <string name="developer_check_notifications">Notifications</string>
-    <string name="developer_check_exact_alarms">Exact alarms</string>
     <string name="developer_check_background_sync">Background sync</string>
     <string name="developer_check_widget">Widget</string>
     <string name="developer_check_accounts">Accounts</string>

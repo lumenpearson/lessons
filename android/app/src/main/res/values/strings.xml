@@ -422,8 +422,6 @@
     <string name="permissions_action_open_settings">Открыть настройки</string>
     <string name="permission_notifications">Уведомления</string>
     <string name="permission_notifications_description">Без них не придёт ничего: ни урок, ни сводка, ни замена</string>
-    <string name="permission_exact_alarms">Точные будильники</string>
-    <string name="permission_exact_alarms_description">Чтобы «через 10 минут урок» приходило за десять минут, а не когда придётся</string>
     <string name="permission_background">Работа в фоне</string>
     <string name="permission_background_description">Чтобы система не усыпила приложение до звонка</string>
     <!-- Shown instead of the description once the system has stopped offering the dialog. -->

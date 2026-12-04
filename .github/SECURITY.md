@@ -101,8 +101,8 @@ own bucket. New codes are eight characters with no `O`, `0`, `I` or `1`.
 - Signing in through GitHub uses the device flow, with no client secret: an APK cannot keep
   a secret. The client id is set at build time, and without it the sign-in line is not
   shown.
-- The `SCHEDULE_EXACT_ALARM` permission is not requested, and the app degrades to a
-  one-minute window when exact alarms are unavailable.
+- The `SCHEDULE_EXACT_ALARM` and `USE_EXACT_ALARM` permissions are not requested, and
+  widget and notification wake-ups always use inexact idle alarms.
 
 ## Out of scope
 

@@ -126,9 +126,9 @@ object ScheduleEngine {
     /**
      * The next wall-clock moment the rendered state could change.
      *
-     * The widget uses this to schedule one exact alarm instead of waking up
-     * every minute, which is the difference between a widget that is pleasant
-     * and one the battery menu complains about.
+     * The widget uses this to schedule one alarm instead of waking up every
+     * minute, which is the difference between a widget that is pleasant and one
+     * the battery menu complains about.
      */
     fun nextTransition(timetable: Timetable, now: LocalDateTime): LocalDateTime {
         val today = now.toLocalDate()

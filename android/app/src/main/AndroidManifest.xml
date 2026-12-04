@@ -28,13 +28,6 @@
     <!-- The widget re-arms its alarm chain after a reboot. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
-    <!--
-        The widget flips state exactly on a bell, so it schedules one exact alarm
-        per transition instead of waking up every minute.
-    -->
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
-    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
-
     <application
         android:networkSecurityConfig="@xml/network_security_config"
         android:name=".LessonsApplication"

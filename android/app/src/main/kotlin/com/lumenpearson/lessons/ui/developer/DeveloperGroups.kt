@@ -134,7 +134,6 @@ private fun checkTitle(kind: CheckKind): Int = when (kind) {
     CheckKind.KEYSTORE -> R.string.developer_check_keystore
     CheckKind.NETWORK -> R.string.developer_check_network
     CheckKind.NOTIFICATIONS -> R.string.developer_check_notifications
-    CheckKind.EXACT_ALARMS -> R.string.developer_check_exact_alarms
     CheckKind.BACKGROUND_SYNC -> R.string.developer_check_background_sync
     CheckKind.WIDGET -> R.string.developer_check_widget
     CheckKind.ACCOUNTS -> R.string.developer_check_accounts

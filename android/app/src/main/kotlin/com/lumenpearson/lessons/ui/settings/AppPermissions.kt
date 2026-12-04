@@ -1,7 +1,6 @@
 package com.lumenpearson.lessons.ui.settings
 
 import android.Manifest
-import android.app.AlarmManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -10,7 +9,6 @@ import android.os.PowerManager
 import android.provider.Settings
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Battery5Bar
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -23,13 +21,13 @@ import com.lumenpearson.lessons.R
 /**
  * The permissions this app has to ask for, and what stops working without each.
  *
- * A port of Essentials' permissions feature, cut down to the three things this
+ * A port of Essentials' permissions feature, cut down to the two things this
  * app actually needs. The reference carries twenty-two — call logs, contacts,
  * wallpapers, accessibility — because it is a system toolbox; a school diary
- * needs to be able to buzz, to buzz *on time*, and to still be alive at the
- * moment it is supposed to. All three are revocable after install, which is the
- * case this screen exists for: nothing here is asked for at first run, and a
- * permission taken away in system settings six weeks later otherwise shows up
+ * needs to be able to buzz and to still be alive near the moment it is supposed
+ * to. Both are revocable after install, which is the case this screen exists
+ * for: nothing here is asked for at first run, and a permission taken away in
+ * system settings six weeks later otherwise shows up
  * only as notifications quietly not arriving.
  *
  * Granted-ness is asked of the system every time rather than cached, because
@@ -88,35 +86,6 @@ enum class AppPermission(
     },
 
     /**
-     * Alarms that fire at the minute they were set for.
-     *
-     * Revocable from Android 12. Without it the alert chain still runs, but
-     * inexactly — and "через 10 минут урок" delivered at some point in the next
-     * half hour is worse than nothing, because it is wrong rather than absent.
-     */
-    EXACT_ALARMS(
-        titleRes = R.string.permission_exact_alarms,
-        descriptionRes = R.string.permission_exact_alarms_description,
-        icon = Icons.Rounded.Alarm,
-    ) {
-        override fun isRelevant(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-
-        override fun isGranted(context: Context): Boolean =
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
-                context.getSystemService<AlarmManager>()?.canScheduleExactAlarms() != false
-
-        override fun intents(context: Context): List<Intent> =
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                listOf(
-                    Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
-                        .setData("package:${context.packageName}".toUri()),
-                )
-            } else {
-                emptyList()
-            }
-    },
-
-    /**
      * Exemption from battery optimisation.
      *
      * The alert chain is one alarm at a time, each arming the next; Doze can
@@ -154,11 +123,10 @@ enum class AppPermission(
      * The runtime permission to ask the platform for, or `null` when asking is
      * not a thing here.
      *
-     * Two of the three entries have no dialog at all — exact alarms and battery
-     * exemption are settings toggles wearing a permission's clothes, and the
-     * only honest thing to do is to open the page they live on. Returning `null`
-     * for them is what keeps that decision in one place instead of a version
-     * check next to every button.
+     * Battery exemption has no dialog at all: it is a settings toggle wearing a
+     * permission's clothes, and the only honest thing to do is to open the page
+     * it lives on. Returning `null` for it keeps that decision in one place
+     * instead of a version check next to every button.
      */
     open fun runtimePermission(context: Context): String? = null
 

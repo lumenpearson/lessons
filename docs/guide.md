@@ -27,7 +27,7 @@ An installed app opens not with a field for a code but with five steps of introd
 3. **Properties** — haptics, colours from the wallpaper, a black background, blur, the
    teacher on a lesson's line, the progress bar in the widget. Only the things that can be
    judged before a single lesson has been seen.
-4. **Permissions** — notifications, exact alarms and background work, each with its own
+4. **Permissions** — notifications and background work, each with its own
    button and an explanation of what it is for. Refusing breaks nothing: with no
    notifications there simply are no reminders.
 5. **«Как подключиться?»** — the two ways in, «По коду класса» and «Найти свою школу».

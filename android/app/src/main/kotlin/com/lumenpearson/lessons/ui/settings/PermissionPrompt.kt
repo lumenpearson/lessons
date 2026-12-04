@@ -39,8 +39,8 @@ enum class PermissionPrompt {
          * @param granted what the system answers right now, asked fresh rather
          *   than remembered; see [AppPermission.isGranted].
          * @param runtime whether a runtime dialog is still available for it —
-         *   false both for the settings-only entries (exact alarms, battery) and
-         *   for a notification permission that is already held while the user
+         *   false both for the settings-only battery entry and for a
+         *   notification permission that is already held while the user
          *   has switched notifications off by hand, where the dialog would
          *   return "granted" and change nothing.
          * @param requested whether this process has already put that dialog in
