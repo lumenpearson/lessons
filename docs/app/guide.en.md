@@ -22,7 +22,7 @@ A fresh install does not open with the code field. It opens with five introducto
 1. **Welcome** — The app mark, the theme and the language. The mark spins under a finger; the theme and the language are in settings afterwards.
 2. **What this is** — A few paragraphs on what the app shows and what it does not do. It is also where you choose whether crash reports are kept — by default they are not.
 3. **Preferences** — Haptics, wallpaper colours, a black background, the edge blur, the teacher on a lesson row and the progress bar in the widget. Only the things you can judge before seeing a single lesson.
-4. **Permissions** — Notifications, exact alarms and background work, one card each. Without them the timetable still works — it just stays silent.
+4. **Permissions** — Notifications and background work, one card each. Without them the timetable still works — it just stays silent.
 5. **How do you want to start?** — Two ways: “With a class code” and “Find your school”. You can add the other one later.
 
 > The language is on the first step on purpose: somebody who does not read Russian has to be able to switch it before the third screen, not after it. Below Android 13 changing it recreates the screen — that is normal, and the step is not lost.

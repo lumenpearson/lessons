@@ -769,9 +769,9 @@ What that needs of `LessonsFloatingToolbar`:
 
 ## Permissions — a screen that exists only when something is broken
 
-Three things, each of which can be taken back after installation and each of which breaks
-notifications in its own way: the right to show notifications, the right to exact alarms,
-and permission to work in the background. Any of them can be revoked in the system settings
+Two things, each of which can be taken back after installation and each of which breaks
+notifications in its own way: the right to show notifications and permission to work in
+the background. Either can be revoked in the system settings
 a month and a half after installation, and the only way the app learns of it is by no longer
 arriving on time.
 

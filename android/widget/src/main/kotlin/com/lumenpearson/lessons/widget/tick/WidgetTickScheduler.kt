@@ -6,7 +6,6 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import androidx.core.content.getSystemService
 import com.lumenpearson.lessons.core.data.di.Graph
 import com.lumenpearson.lessons.core.model.ScheduleEngine
@@ -29,7 +28,6 @@ import kotlinx.coroutines.CancellationException
  */
 object WidgetTickScheduler {
 
-    private const val TAG = "WidgetTick"
     private const val REQUEST_CODE = 0x1E55
 
     /**
@@ -137,51 +135,15 @@ object WidgetTickScheduler {
         val triggerAt = armed.triggerAtMillis
         val operation = pendingIntent(context, mutable = false, create = true) ?: return
 
-        // setExactAndAllowWhileIdle is reserved for bells, and only when the OS
-        // is willing. Everything else is inexact — but not deferrable.
-        //
         // Not setWindow, which is what this used to be: Doze holds a plain
         // window until the next maintenance pass, and only one alarm exists at
-        // a time. The exact bell alarm is armed *by the tick before it*, so a
+        // a time. The next transition is armed by the tick before it, so a
         // countdown tick held by Doze means the 08:30 boundary is never armed
         // at all and the chain stops advancing until something else wakes the
-        // device. At 07:00 on a phone lying face down, that is the whole school
-        // day. `SchoolAlerts.arm` refuses setWindow for the same reason.
-        val wantsExact = armed.tick.isBoundary && canScheduleExact(alarmManager)
-        try {
-            if (wantsExact) {
-                alarmManager.setExactAndAllowWhileIdle(
-                    AlarmManager.RTC_WAKEUP,
-                    triggerAt,
-                    operation,
-                )
-            } else {
-                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, operation)
-            }
-        } catch (error: SecurityException) {
-            // The exact-alarm permission can be revoked between the check above
-            // and this call. Degrading is always better than crashing a receiver.
-            android.util.Log.w(TAG, "Exact alarm refused, falling back to an inexact one", error)
-            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, operation)
-        }
+        // device. `setAndAllowWhileIdle` remains inexact without requesting the
+        // stronger exact-alarm capability.
+        alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, operation)
     }
-
-    /**
-     * API 31 made exact alarms a user-grantable permission.
-     *
-     * This app does request it — `:app`'s manifest declares `SCHEDULE_EXACT_ALARM`
-     * and `USE_EXACT_ALARM`, because it is distributed as an APK inside a school
-     * rather than through Play, where the policy reserving the second of those
-     * for clock and calendar apps would apply. An earlier version of this
-     * comment claimed the opposite and was wrong; the manifest is the authority
-     * and the widget's own manifest already says so.
-     *
-     * The check stays because the grant can be absent on a sideloaded build or
-     * revoked by the user, and a bell degraded to a one-minute window is barely
-     * visible while a crashed receiver stops the chain for good.
-     */
-    private fun canScheduleExact(alarmManager: AlarmManager): Boolean =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
 
     private fun pendingIntent(
         context: Context,

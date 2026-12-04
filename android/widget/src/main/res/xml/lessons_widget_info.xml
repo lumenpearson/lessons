@@ -14,7 +14,7 @@
     of a tablet, i.e. effectively "no ceiling"; the launcher clamps to its grid.
   * updatePeriodMillis="0" because we drive redraws ourselves from
     WidgetTickScheduler. The platform floor is 30 minutes, which is useless for a
-    countdown, and its wakeups would fight our exact alarms.
+    countdown, and its wakeups would fight our own scheduled alarms.
   * previewLayout only, no previewImage: a static bitmap goes stale every time
     the layout changes, and pre-31 launchers fall back to the app icon, which
     is a better placeholder than an empty rounded rectangle.

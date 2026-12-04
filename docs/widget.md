@@ -173,26 +173,23 @@ actually change.
 | less than 10 minutes left | +1 minute |
 | less than an hour left | +5 minutes |
 | further out | +15 minutes |
-| the nearest bell | exactly on the bell |
+| the nearest bell | at the bell's scheduled time |
 | no data at all | +1 hour |
 
 The nearest of three wins: the countdown tick, `ScheduleEngine.nextTransition` (the bell)
 and `state.validUntil`. On a tie the bell wins — being late for a change of state is worse
 than being a second late refreshing a digit.
 
-A bell is set through `setExactAndAllowWhileIdle`, everything else through
-`setAndAllowWhileIdle` — **not** `setWindow`, which is what it used to be. Doze holds a
-plain window until the next maintenance pass, and only one alarm exists at a time: the exact
-alarm for a bell is armed by the tick before it, so a countdown tick held by Doze means the
-bell after it is never armed and the chain stops advancing. `SchoolAlerts` refuses
-`setWindow` for the same reason.
+Every wake-up uses `setAndAllowWhileIdle`, an inexact alarm that may run while the phone is
+idle — **not** `setWindow`, which is what it used to be. Doze holds a plain window until the
+next maintenance pass, and only one alarm exists at a time: the alarm for a bell is armed by
+the tick before it, so a countdown tick held by Doze means the bell after it is never armed
+and the chain stops advancing. `SchoolAlerts` refuses `setWindow` for the same reason.
 
-The app does declare `SCHEDULE_EXACT_ALARM` and `USE_EXACT_ALARM`: it is installed as an APK
-inside a school rather than through Google Play, where the policy reserving the second of
-those for clocks and calendars would apply. `WidgetTickScheduler` still asks
-`canScheduleExactAlarms()` before each bell and degrades to an inexact alarm, because the
-grant can be absent on a sideloaded build or revoked by hand, and a bell a minute late is
-better than a receiver that crashes and stops the chain for good.
+The app declares neither `SCHEDULE_EXACT_ALARM` nor `USE_EXACT_ALARM`, never opens the
+special-access screen for them, and never calls an exact-alarm API. The chain still keeps one
+replaceable internal alarm and recomputes the next transition whenever that inexact alarm
+arrives.
 
 Alarms do not survive a reboot, so `WidgetTickReceiver` listens for `BOOT_COMPLETED`,
 `MY_PACKAGE_REPLACED`, `TIME_SET` and `TIMEZONE_CHANGED`.

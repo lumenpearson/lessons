@@ -52,7 +52,6 @@
     <string name="developer_check_keystore">Keystore</string>
     <string name="developer_check_network">Сеть</string>
     <string name="developer_check_notifications">Уведомления</string>
-    <string name="developer_check_exact_alarms">Точные будильники</string>
     <string name="developer_check_background_sync">Фоновая синхронизация</string>
     <string name="developer_check_widget">Виджет</string>
     <string name="developer_check_accounts">Аккаунты</string>

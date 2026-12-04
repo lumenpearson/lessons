@@ -662,7 +662,7 @@ not stand:
 The page also runs a battery of checks from the phone's own network: our server's
 `/warmup`, Petersburg's host and the signed-in region's, GitHub, a seal-and-open round trip
 through the real Keystore key (#201), the network's transports (a VPN is a warning), the
-notifications, exact alarms, the periodic sync, the widgets placed, and the build. Every
+notifications, the periodic sync, the widgets placed, and the build. Every
 check has its own 20-second deadline (`checked`), so the battery answers whatever hangs. The
 diaries' hosts are asked for their front page with no session, so a developer looking keeps
 nobody's session alive. All of it can be copied or shared as one plain-text report.

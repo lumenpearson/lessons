@@ -4,7 +4,6 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.util.Log
 import androidx.core.content.getSystemService
 import com.lumenpearson.lessons.core.data.datastore.LessonsPreferences
@@ -43,10 +42,9 @@ object SchoolAlerts {
     /**
      * How far either side of the armed moment an alert still counts as due.
      *
-     * The alarm is inexact unless the OS grants exactness, so it can arrive up
-     * to a minute late; and it can arrive a hair early. Ninety seconds swallows
-     * both without ever reaching the next lesson, because no two lessons in a
-     * real timetable start ninety seconds apart.
+     * The alarm is inexact, so it can arrive late or a hair early. Ninety
+     * seconds handles ordinary drift without ever reaching the next lesson,
+     * because no two lessons in a real timetable start ninety seconds apart.
      */
     private val Tolerance: Duration = Duration.ofSeconds(90)
 
@@ -80,9 +78,8 @@ object SchoolAlerts {
     /**
      * How far back a late alarm may still publish what it was armed for.
      *
-     * Without the exact-alarm permission the chain falls back to
-     * `setAndAllowWhileIdle`, which is explicitly allowed to arrive late — and
-     * [Tolerance] is ninety seconds, so a delivery any later than that used to
+     * The chain uses `setAndAllowWhileIdle`, which is explicitly allowed to
+     * arrive late — and [Tolerance] is ninety seconds, so a later delivery used to
      * find nothing due, arm for the alert after it, and lose the one it was
      * woken for along with everything in between.
      *
@@ -473,28 +470,12 @@ object SchoolAlerts {
         val triggerAt = at.atZone(zone).toInstant().toEpochMilli()
         val operation = pendingIntent(context, create = true, armedFor = armedFor) ?: return
 
-        try {
-            if (canScheduleExact(alarmManager)) {
-                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, operation)
-            } else {
-                // Not setWindow: Doze holds a plain window until the next
-                // maintenance pass, and because a firing alarm only publishes
-                // what is due within 90 seconds of itself, one deferred that
-                // far posts nothing at all and the alert is simply lost. This
-                // is still inexact, but it is not deferred.
-                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, operation)
-            }
-        } catch (error: SecurityException) {
-            // The exact-alarm permission can be revoked between the check and
-            // the call. A late notification beats a dead receiver.
-            Log.w(TAG, "Exact alarm refused, falling back to an inexact one", error)
-            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, operation)
-        }
+        // Not setWindow: Doze holds a plain window until the next maintenance
+        // pass, and because a firing alarm only publishes what is due within
+        // its bounded catch-up window, a longer deferral can lose the alert.
+        // This remains inexact without requesting exact-alarm authority.
+        alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, operation)
     }
-
-    /** @see com.lumenpearson.lessons.core.data.notifications.SchoolAlerts.arm */
-    private fun canScheduleExact(alarmManager: AlarmManager): Boolean =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
 
     private fun pendingIntent(
         context: Context,

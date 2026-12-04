@@ -1,6 +1,5 @@
 package com.lumenpearson.lessons.core.data.developer
 
-import android.app.AlarmManager
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
@@ -94,12 +93,6 @@ class DeviceChecks internal constructor(
         } else {
             CheckOutcome.WARN to "disabled for the app"
         }
-
-    internal fun exactAlarms(): Answer {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return CheckOutcome.PASS to "not restricted below API 31"
-        val allowed = context.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() == true
-        return if (allowed) CheckOutcome.PASS to "allowed" else CheckOutcome.WARN to "not allowed"
-    }
 
     /** The periodic class sync's state as WorkManager holds it. Not being armed is a fact, not a fault. */
     internal suspend fun backgroundSync(): Answer = withContext(Dispatchers.IO) {

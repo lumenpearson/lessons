@@ -401,8 +401,8 @@ channel, the locale and the declension all throw freely. One exception and `armN
 ran, the receiver only wrote to the log, and there were no more notifications until a
 sync, a reboot or the app being opened. Each publication is now wrapped separately. The
 widget had the same thing next door: its inexact alarms were set through `setWindow`,
-which Doze holds until the next maintenance window, and the exact alarm for a bell is
-armed by the previous tick — a phone face down since seven in the morning meant 8:30 was
+which Doze holds until the next maintenance window, and a bell's alarm is armed by the
+previous tick — a phone face down since seven in the morning meant 8:30 was
 never armed at all. `SchoolAlerts` refuses `setWindow` for exactly this reason; so does
 the widget now.
 

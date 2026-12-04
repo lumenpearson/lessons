@@ -7,8 +7,8 @@ import org.junit.Test
 /**
  * Which part of the past a firing alarm is allowed to speak for.
  *
- * Without `SCHEDULE_EXACT_ALARM` the chain arms with `setAndAllowWhileIdle`,
- * which the platform may deliver late — and a window of ninety seconds either
+ * The chain arms with `setAndAllowWhileIdle`, which the platform may deliver
+ * late — and a window of ninety seconds either
  * side of the *arrival* then contains neither the alert it was armed for nor
  * anything that fell due while it was waiting. Both were dropped in silence, and
  * the next alarm was armed past them.

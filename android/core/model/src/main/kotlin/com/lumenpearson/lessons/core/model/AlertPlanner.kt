@@ -194,9 +194,8 @@ object AlertPlanner {
      * Everything due within [tolerance] of [now].
      *
      * A window rather than an instant because the alarm that triggers this is
-     * inexact by design — the widget's scheduler already degrades to a
-     * one-minute window when the exact-alarm permission is absent — so "fired at
-     * 08:20:37 for an 08:20:00 alert" has to count.
+     * inexact by design, so "fired at 08:20:37 for an 08:20:00 alert" has to
+     * count.
      */
     fun due(
         timetable: Timetable,

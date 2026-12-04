@@ -30,10 +30,7 @@ class PermissionPromptTest {
         )
     }
 
-    /**
-     * Exact alarms below Android 12. The entry is filtered out before it reaches
-     * a card, but the decision must not depend on that having happened.
-     */
+    /** A platform-specific entry may be filtered out before it reaches a card. */
     @Test
     fun `a permission this Android version does not have asks for nothing`() {
         assertEquals(
@@ -48,7 +45,7 @@ class PermissionPromptTest {
         )
     }
 
-    /** Exact alarms and battery exemption: no dialog exists, so the page it is. */
+    /** Battery exemption has no dialog, so the system page is the only route. */
     @Test
     fun `a permission with no dialog goes straight to settings`() {
         assertEquals(

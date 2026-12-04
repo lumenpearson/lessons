@@ -250,10 +250,9 @@ class AlertPlannerTest {
     }
 
     /**
-     * Without the exact-alarm permission the alarm is inexact and may arrive
-     * minutes after the moment it was armed for. A window centred on the arrival
-     * misses everything it was woken up to say — which is the whole feature,
-     * silently, on every device that does not grant exactness.
+     * The alarm is inexact and may arrive minutes after the moment it was armed
+     * for. A window centred on the arrival misses everything it was woken up to
+     * say — which is the whole feature, silently.
      */
     @Test
     fun `a late delivery still finds what it was armed for`() {
