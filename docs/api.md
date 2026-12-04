@@ -1089,6 +1089,11 @@ decided at sign-in and stored on the session; every endpoint below is provider-n
 the client reads the same shapes whichever diary answered. Neither has ever been opened
 against a live server from here (see the README's honest status).
 
+Every response from this surface carries `Cache-Control: private, no-store`, including
+authentication and validation errors and the answers that mint a diary token. A family
+record or credential must not survive logout, bearer expiry or a change of user in an HTTP
+cache.
+
 **Two ways in, one API after.** A diary session of ours is opened one of two ways. A client
 that signs in with the diary itself — straight at the diary's own address, so that the
 password goes to the diary and nowhere else — hands the session the diary gave it to

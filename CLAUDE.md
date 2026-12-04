@@ -93,7 +93,9 @@ Contract and console:
 - Keep one request or Telegram-update session per unit of work. Commit v2 writes before effects and skip effects after refusal (`test_di.py`, `test_rpc_call.py`).
 - Take locks on parent rows before dependent writes. Schedule deletion locks exclusively, rechecks references and then cascades (`test_stale_writes.py`, #677/#678).
 - Return the existing resource-not-found response when a row is deleted during a write (`test_stale_writes.py`, #384).
-- Share v2 cache policy between REST and Connect, including `private, no-store` for sensitive answers (`test_v2_no_store.py`).
+- Keep every v1 diary answer `private, no-store`, including credential and error responses,
+  and share v2 cache policy between REST and Connect
+  (`test_every_v1_diary_route_is_private_and_never_stored`, `test_v2_no_store.py`).
 - Stream `WatchClass` without an open database session between gates. Call `watch.touch(session, class_id)` from bulk writes on window tables (`test_watch.py`).
 - The class code admits a read-only phone. A one-use personal invitation links its phone to the issuer. Invite-only mode does not revoke existing phones (`test_join_modes.py`, `test_join_parent_races.py`).
 - Keep class/device bearers separate from diary/session bearers and check the current link and role per write (`test_rpc_gate.py`, `test_v2_diary_sessions.py`).
