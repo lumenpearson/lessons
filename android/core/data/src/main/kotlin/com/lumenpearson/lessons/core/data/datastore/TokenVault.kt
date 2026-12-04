@@ -8,8 +8,8 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * The two bearers as the preferences file holds them: sealed with a key that
- * never leaves the phone (#201).
+ * The reusable bearers as the preferences files hold them: sealed with a key
+ * that never leaves the phone (#201).
  *
  * The class token and the diary session are each a working credential — the
  * first is often a write token since personal connect codes exist, the second
@@ -59,10 +59,22 @@ internal class TokenVault(private val cipher: TokenCipher) {
     @Suppress("ReturnCount") // Each early answer is a case the paragraph above names.
     fun seal(token: String): String {
         if (isSealed(token)) return token
+        return sealOrNull(token) ?: token
+    }
+
+    /**
+     * Seals a newly issued bearer, or returns `null` when the key cannot seal it.
+     *
+     * Unlike [seal], this never returns [token]. Credentials whose provider can
+     * grant repository access use this path: keeping them usable is not worth
+     * leaving a replayable value in the preferences file when the Keystore is
+     * unavailable.
+     */
+    fun sealOrNull(token: String): String? {
         val sealed = try {
             SEALED_PREFIX + Base64.getEncoder().encodeToString(cipher.seal(token.toByteArray(Charsets.UTF_8)))
         } catch (_: Exception) {
-            return token
+            return null
         }
         // Remembered at once, so the refresh that follows the write does not
         // ask the Keystore for what this call has just handed it.
