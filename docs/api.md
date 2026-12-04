@@ -1001,7 +1001,7 @@ runs between requests:
 | What | When it is deleted | Why |
 | --- | --- | --- |
 | Abandoned bot dialogues (`fsm_states`) | after two days | `fsm_purged`; the «current class» preference sits in the same table and is exempt, because it is written once and only read afterwards |
-| Throttle counters (`join_attempts`): failed joins, failed diary sign-ins, and every directory search | after an hour | `join_attempts_purged` |
+| Admission counters (`join_attempts`): failed joins and diary sign-ins, every directory search, diary read units and expired active-read leases | after an hour | `join_attempts_purged` |
 | Diary sessions (`diary_sessions`) | a day after the service refuses one, 30 days after it was last used | a live token for somebody else's service is inside |
 | Device tokens (`device_tokens`) | after 180 days of silence | every `POST /join` creates a row, and reinstalling the app leaves the old one for ever |
 | Diary sign-in tickets (`diary_link_codes`) | on expiry | `diary_links_purged` |
@@ -1304,6 +1304,21 @@ diary inside a window whose limit is ten. The same holds for `/join` and the dir
 `{id}` is a child's identifier from `/students`, and it is **checked against the list this
 account may see**: somebody else's id answers 404 rather than somebody else's data.
 
+**Reads have one budget whichever API version asks.** A diary session may reserve 120
+upstream-call units in fifteen minutes, shared by v1 and v2 and counted in the database.
+Admission happens before the pupil lookup and therefore before the first provider call. A
+plain pupil-list or correction-authorisation read costs one unit; a pupil detail reserves
+its lookup and its follow-up calls. A «Сетевой город» window additionally reserves a
+possible school-year refresh and every weekly call; the maximum window costs thirteen
+units. Past the budget the answer is `429` with `Retry-After` (v2: `THROTTLED`).
+
+The same admission holds at most one active operation for a diary session, four for one
+provider route, and six for one direct or proxy egress, all across server processes. A slot
+waits for at most one second, and the complete admitted upstream operation has one 22-second
+deadline, so a dead worker or a slow weekly walk cannot hold shared capacity indefinitely.
+Queue or deadline expiry is the ordinary `503` `upstream` answer; an operation within its
+budget and the available slots keeps the response shape and data above unchanged.
+
 A `PUT /overrides` whose correction somebody else resets or clears between this write's read
 and its commit is a `409` (`this field has no correction`, #654), and nothing is written: the
 correction is not made again behind the back of whoever took it off. A `409` and not the
@@ -1450,7 +1465,7 @@ where they are visible as corrections and are reversible.
 | `404` | this account has no such child | — |
 | `409` | on `/diary/session` only: the diary will not take this session from this server | say it is not the password; do not retry by itself |
 | `422` | on reads, the date range is inverted or wider than 62 days; on `PUT .../overrides`, the correction was refused: an unknown `target` — a number in it spelled any way but the server's own included (#393) — an uncorrectable field, or an empty value where empty is not allowed; on `/login` and `/session`, a body or a region this server will not sign in with | on a read, fix the range; on a correction, show `detail` |
-| `429` | on `/diary/login` and `/diary/session` together, ten counted failures or twenty sessions opened from this address inside fifteen minutes | wait out `Retry-After`, and do not blame the password |
+| `429` | on `/diary/login` and `/diary/session` together, ten counted failures or twenty sessions opened from this address inside fifteen minutes; on authenticated reads, this diary session has reserved 120 upstream-call units inside fifteen minutes | wait out `Retry-After`; on sign-in, do not blame the password |
 | `502` | the diary answered incomprehensibly | say that the service has changed |
 | `503` + `X-Diary-Unavailable: disabled` | this deployment has no `DIARY_SECRET`; the diary is off here. A request with a diary token gets this too, before the token is looked at, and its session is kept for when the key is back (#302) | say it is off on this server; nothing typed will help; keep the token |
 | `503` + `X-Diary-Unavailable: address-refused` | the region's server drops this server's address | say it is not the password, and not worth retrying |
@@ -1997,6 +2012,14 @@ completion ends the subscription for that foreground lifetime. See
   (`feature: "DIARY_FEATURE_SUBJECTS"`, say) before the diary is asked anything, where v1
   answered «Сетевой город»'s subjects, teachers and turnstile with an empty list a client
   could not tell from an empty diary.
+- **One read budget and one bounded provider queue serve both versions.** The session may
+  reserve 120 upstream-call units in fifteen minutes, from database rows v1 and both v2
+  transports share. Admission precedes pupil lookup; a NetSchool window charges its pupil
+  lookup, possible year refresh and weekly fan-out, thirteen units at the public maximum.
+  `THROTTLED` carries the retry delay after the budget is spent. Database leases admit one
+  active operation per session, four per provider route and six per direct or proxy egress,
+  through a one-second queue. One 22-second deadline covers admission and every provider
+  call; queue or deadline expiry is `DIARY_UNAVAILABLE` with `upstream`.
 - **A window from the diary's own today.** `ListScheduleDays`, `ListDiaryHomework` and
   `ListMarks` read `start_date` and `end_date` as v1 read `from` and `to`: the diary's today
   and 14 days on when unset, 62 days at most. A window v2 refuses is `VALIDATION_FAILED` on

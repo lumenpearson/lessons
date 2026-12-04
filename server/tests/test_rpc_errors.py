@@ -33,7 +33,7 @@ from app.rest.errors import STATUS, error_response
 from app.rpc import errors
 from app.rpc.errors import CODES, Refusal, connect_error, validate
 from app.schemas import BellScheduleIn, JoinRequest, SubjectIn
-from app.security import Throttled
+from app.security import DiaryReadThrottled, Throttled
 from app.services import access as access_service
 from app.services import clock, join, quota, window
 from app.services import diary as diary_service
@@ -212,6 +212,10 @@ HELD_BY: dict[type[Exception], tuple[str, str] | str] = {
     diary_service.DiaryDisabled: (
         "test_v2_diary_sessions.py",
         "test_without_the_secret_the_diary_is_disabled_on_both_methods",
+    ),
+    DiaryReadThrottled: (
+        "test_v2_diary_reads.py",
+        "test_the_pupils_are_v1_s_in_v2_s_shape",
     ),
     Throttled: ("test_v2_diary_sessions.py", "test_v1_and_v2_draw_on_one_budget"),
     diary_service.RegionNotServed: (

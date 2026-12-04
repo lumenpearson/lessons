@@ -324,6 +324,8 @@ DIARY_DISABLED_DETAIL = "Дневник на этом сервере выклю�
 #: and a session the diary would not take from this server, which is not the
 #: password and so is never «войдите снова».
 DIARY_THROTTLED_DETAIL = "Слишком много попыток входа. Попробуйте позже."
+#: One signed-in session spent its shared v1/v2 provider-call budget.
+DIARY_READ_THROTTLED_DETAIL = "Слишком много запросов к дневнику. Попробуйте позже."
 DIARY_REGION_NOT_SERVED_DETAIL = "Unknown or unsupported region for «Сетевой город»"
 DIARY_SESSION_REFUSED_DETAIL = "Дневник не принял эту сессию с нашего сервера — дело не в пароле."
 

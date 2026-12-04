@@ -25,6 +25,7 @@ from aiogram.types import CallbackQuery
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import wording
 from app.bot.diary_keyboard import (
     MAX_OFFSET,
     DiaryAction,
@@ -47,6 +48,7 @@ from app.models import DiarySession, Role, SchoolClass
 from app.providers.diary import registry as diary_registry
 from app.providers.diary.errors import DiaryError, SessionExpired, UpstreamUnavailable
 from app.providers.diary.registry import binding as diary_binding
+from app.security import DiaryReadThrottled
 from app.services import diary as diary_service
 from app.services import diary_link, gone
 
@@ -253,6 +255,9 @@ async def diary_students(
     service = diary_service.DiaryService(session, row)
     try:
         students = await service.students()
+    except DiaryReadThrottled:
+        await callback.answer(wording.DIARY_READ_THROTTLED_DETAIL, show_alert=True)
+        return
     except DiaryError as error:
         await _stumble(callback, session, school_class, error)
         return
@@ -330,6 +335,9 @@ async def _show(
                 return
 
         text = await _body(service, school_class, view, offset, student)
+    except DiaryReadThrottled:
+        await callback.answer(wording.DIARY_READ_THROTTLED_DETAIL, show_alert=True)
+        return
     except SessionExpired:
         await _offer_sign_in(callback, school_class)
         await callback.answer("Дневник разлогинил — войдите снова", show_alert=True)

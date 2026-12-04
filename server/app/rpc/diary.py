@@ -350,7 +350,9 @@ def _period(period: AcademicPeriod) -> DiaryPeriod:
 async def list_students(call: Call, request: ListStudentsRequest) -> ListStudentsResponse:
     """Every pupil this account may see, as v1's ``/students``. Writes nothing
     but a credential the diary rotated, and when the session was last used."""
-    found = await _service(call).students()
+    svc = _service(call)
+    async with svc.read_operation(diary_service.STUDENT_LOOKUP_UNITS):
+        found = await svc.students()
     return ListStudentsResponse(students=[_student(student) for student in found])
 
 
@@ -359,8 +361,9 @@ async def list_periods(call: Call, request: ListPeriodsRequest) -> ListPeriodsRe
     diary files under no class."""
     _feature(call, Feature.PERIODS)
     svc = _service(call)
-    student = await svc.student(request.student_id)
-    found = await svc.periods_of(student)
+    async with svc.read_operation(svc.student_read_units()):
+        student = await svc.student(request.student_id)
+        found = await svc.periods_of(student)
     return ListPeriodsResponse(periods=[_period(period) for period in found])
 
 
@@ -371,9 +374,11 @@ async def list_diary_subjects(
     ``/subjects``: none when the pupil has no class or no period is current."""
     _feature(call, Feature.SUBJECTS)
     svc = _service(call)
-    student = await svc.student(request.student_id)
     period = request.period_id if request.has_field("period_id") else None
-    found = await svc.subjects_of(student, period)
+    followup_calls = 2 if period is None else 1
+    async with svc.read_operation(svc.student_read_units(followup_calls)):
+        student = await svc.student(request.student_id)
+        found = await svc.subjects_of(student, period)
     return ListDiarySubjectsResponse(
         subjects=[DiarySubject(id=subject.id, name=subject.name) for subject in found]
     )
@@ -383,8 +388,9 @@ async def list_teachers(call: Call, request: ListTeachersRequest) -> ListTeacher
     """A pupil's teachers, as v1's ``/teachers``."""
     _feature(call, Feature.TEACHERS)
     svc = _service(call)
-    student = await svc.student(request.student_id)
-    found = await svc.teachers(student.education_id)
+    async with svc.read_operation(svc.student_read_units()):
+        student = await svc.student(request.student_id)
+        found = await svc.teachers(student.education_id)
     return ListTeachersResponse(
         teachers=[
             DiaryTeacher(
@@ -405,8 +411,9 @@ async def list_turnstile_events(
     ``/attendance``: each at the diary's own wall time, to the minute."""
     _feature(call, Feature.TURNSTILE)
     svc = _service(call)
-    student = await svc.student(request.student_id)
-    found = await svc.attendance(student.education_id)
+    async with svc.read_operation(svc.student_read_units()):
+        student = await svc.student(request.student_id)
+        found = await svc.attendance(student.education_id)
     return ListTurnstileEventsResponse(
         turnstile_events=[
             DiaryAttendance(
@@ -494,8 +501,9 @@ async def list_schedule_days(
     _feature(call, Feature.SCHEDULE)
     svc = _service(call)
     start, end = _window(request, svc)
-    student, scope = await svc.child(request.student_id)
-    lessons = await svc.schedule_of(student, scope, start, end)
+    async with svc.read_operation(svc.window_read_units(start, end)):
+        student, scope = await svc.child(request.student_id)
+        lessons = await svc.schedule_of(student, scope, start, end)
     return ListScheduleDaysResponse(schedule_days=_days(lessons))
 
 
@@ -507,8 +515,9 @@ async def list_diary_homework(
     _feature(call, Feature.HOMEWORK)
     svc = _service(call)
     start, end = _window(request, svc)
-    student, scope = await svc.child(request.student_id)
-    found = await svc.homework_of(student, scope, start, end)
+    async with svc.read_operation(svc.window_read_units(start, end)):
+        student, scope = await svc.child(request.student_id)
+        found = await svc.homework_of(student, scope, start, end)
     return ListDiaryHomeworkResponse(
         homework=[
             DiaryHomework(
@@ -532,8 +541,9 @@ async def list_marks(call: Call, request: ListMarksRequest) -> ListMarksResponse
     _feature(call, Feature.MARKS)
     svc = _service(call)
     start, end = _window(request, svc)
-    student = await svc.student(request.student_id)
-    found = await svc.marks(student.education_id, start, end)
+    async with svc.read_operation(svc.window_read_units(start, end)):
+        student = await svc.student(request.student_id)
+        found = await svc.marks(student.education_id, start, end)
     return ListMarksResponse(marks=[_mark(mark) for mark in found])
 
 
@@ -627,7 +637,8 @@ async def list_corrections(call: Call, request: ListCorrectionsRequest) -> ListC
     can have none. Writes nothing but a credential the diary rotated, and when
     the session was last used."""
     svc = _service(call)
-    student, scope = await svc.child(request.student_id)
+    async with svc.read_operation(diary_service.STUDENT_LOOKUP_UNITS):
+        student, scope = await svc.child(request.student_id)
     found = await diary_corrections.listed(call.session, scope, student.id)
     return ListCorrectionsResponse(corrections=[_correction(row) for row in found])
 
@@ -647,7 +658,8 @@ async def batch_update_corrections(
     once all are written."""
     updates = _updates(request)
     svc = _service(call)
-    student, scope = await svc.child(request.student_id)
+    async with svc.read_operation(diary_service.STUDENT_LOOKUP_UNITS):
+        student, scope = await svc.child(request.student_id)
     stored = await diary_corrections.correct(call.session, scope, student.id, updates)
     return BatchUpdateCorrectionsResponse(corrections=[_correction(row) for row in stored])
 
@@ -676,7 +688,8 @@ async def reset_corrections(
     are checked before the diary is asked anything."""
     keys = _keys(request)
     svc = _service(call)
-    student, scope = await svc.child(request.student_id)
+    async with svc.read_operation(diary_service.STUDENT_LOOKUP_UNITS):
+        student, scope = await svc.child(request.student_id)
     await diary_corrections.reset(call.session, scope, student.id, keys)
     return ResetCorrectionsResponse()
 
@@ -687,6 +700,7 @@ async def clear_corrections(
     """Takes every correction for this pupil off, and nothing of any other's,
     as v1's ``DELETE /overrides/all``: nothing for a pupil who can have none."""
     svc = _service(call)
-    student, scope = await svc.child(request.student_id)
+    async with svc.read_operation(diary_service.STUDENT_LOOKUP_UNITS):
+        student, scope = await svc.child(request.student_id)
     await diary_corrections.clear(call.session, scope, student.id)
     return ClearCorrectionsResponse()

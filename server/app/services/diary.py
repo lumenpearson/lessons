@@ -28,7 +28,8 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-from collections.abc import Mapping
+from collections.abc import AsyncIterator, Mapping
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from datetime import date as Date
@@ -61,9 +62,25 @@ from app.providers.diary.models import (
     Subject,
     Teacher,
 )
-from app.providers.diary.registry import PETERSBURG, Binding, Needs, provider_for, row_for
+from app.providers.diary.registry import (
+    NETSCHOOL,
+    PETERSBURG,
+    Binding,
+    Needs,
+    provider_for,
+    route,
+    row_for,
+)
 from app.providers.diary.registry import binding as class_binding
-from app.security import DiaryAttempt, hash_token, new_token
+from app.security import (
+    AttemptLease,
+    DiaryAttempt,
+    DiaryReadThrottled,
+    client_bucket,
+    diary_read_limiter,
+    hash_token,
+    new_token,
+)
 from app.services import clock, diary_corrections
 from app.services import diary_overrides as overrides
 from app.services.diary_corrections import UnknownDiaryServer, child_scope
@@ -80,6 +97,33 @@ LAST_USED_INTERVAL_SECONDS = 900
 #: database write after it, so the phone always hears an answer and never gives
 #: up on a session this server then goes on to keep (#233).
 ADOPT_UPSTREAM_BUDGET_SECONDS = 22.0
+
+#: One end-to-end budget for an authenticated read: database admission, its
+#: short queue and every provider call in the operation. It leaves the same
+#: room under the phone's and Vercel's 30-second ceilings as session adoption.
+READ_OPERATION_BUDGET_SECONDS = 22.0
+
+#: How long admitted work waits for shared provider capacity. A caller cannot
+#: turn the queue itself into another unbounded resource.
+READ_QUEUE_SECONDS = 1.0
+
+#: One bearer may occupy one slot, while other families retain three slots on
+#: the same provider route. Egress has a little more room so two providers can
+#: progress without exceeding the shared origin's ordinary HTTP pool.
+READS_PER_SESSION = 1
+READS_PER_PROVIDER_ROUTE = 4
+READS_PER_EGRESS = 6
+
+#: A killed worker's database lease stops counting after the operation deadline
+#: plus headroom for cancellation and cleanup.
+READ_LEASE_SECONDS = 30.0
+
+#: Every read of one pupil first asks the session's diary for its pupil list.
+STUDENT_LOOKUP_UNITS = 1
+
+#: NetSchool's provider walks at most this many calendar weeks. Kept here with
+#: the admission policy so a maximum request is charged before its first call.
+NETSCHOOL_MAX_WEEK_CALLS = 11
 
 
 class DiaryDisabled(RuntimeError):
@@ -463,6 +507,56 @@ def window(start: Date | None, end: Date | None, today: Date) -> tuple[Date, Dat
     return first, last
 
 
+def window_read_units(provider: str, start: Date, end: Date) -> int:
+    """The maximum upstream calls a validated window operation can make.
+
+    Every operation first resolves the pupil. Petersburg then makes one range
+    call. NetSchool may refresh the sealed school year once and walks every
+    Monday-to-Sunday span touched by the requested dates, capped exactly where
+    its provider caps the walk. Charging this upper bound before pupil lookup
+    prevents a request from spending one cheap call and only then discovering
+    that its fan-out no longer fits the session's budget.
+    """
+    if end < start:
+        raise ValueError("a read window cannot run backwards")
+    if provider != NETSCHOOL:
+        return STUDENT_LOOKUP_UNITS + 1
+    first_monday = start - timedelta(days=start.weekday())
+    weeks = (end - first_monday).days // 7 + 1
+    # Charge the provider's declared cap for the public maximum window. This
+    # keeps admission conservative if its clipping or week boundary changes,
+    # and makes the documented maximum's cost stable rather than weekday-
+    # dependent.
+    if (end - start).days == WINDOW_MAX_DAYS:
+        weeks = NETSCHOOL_MAX_WEEK_CALLS
+    weeks = min(NETSCHOOL_MAX_WEEK_CALLS, weeks)
+    return STUDENT_LOOKUP_UNITS + 1 + weeks
+
+
+async def _wait_for_lease(
+    session: AsyncSession,
+    key: str,
+    *,
+    limit: int,
+    queue_deadline: float,
+) -> AttemptLease:
+    """Wait briefly for one database-backed shared-capacity slot."""
+    loop = asyncio.get_running_loop()
+    while True:
+        lease = await AttemptLease.try_acquire(
+            session,
+            key,
+            limit=limit,
+            ttl=READ_LEASE_SECONDS,
+        )
+        if lease is not None:
+            return lease
+        remaining = queue_deadline - loop.time()
+        if remaining <= 0:
+            raise TimeoutError
+        await asyncio.sleep(min(0.05, remaining))
+
+
 async def corrections(
     session: AsyncSession, scope: str | None, student_id: int
 ) -> dict[str, dict[str, tuple[str, str | None]]]:
@@ -681,11 +775,12 @@ class DiaryService:
     that should have lived for weeks dies in a day.
     """
 
-    __slots__ = ("session", "row", "connection", "_credential")
+    __slots__ = ("session", "row", "connection", "_credential", "_operation_active")
 
     def __init__(self, session: AsyncSession, row: DiarySession) -> None:
         self.session = session
         self.row = row
+        self._operation_active = False
         # The plaintext lives for the life of this object and nowhere else. An
         # empty string when the seal will not open, which every call then turns
         # into the upstream's own «signed out» — the same ending the person
@@ -700,33 +795,132 @@ class DiaryService:
             raise ValueError(f"no provider answers diary session {row.id}")
         self.connection = provider.open(self._credential)
 
+    def _read_keys(self) -> tuple[str, str, str]:
+        """Hashed database keys for this session, provider route and egress."""
+        if self.row.id is None:
+            raise RuntimeError("a diary read needs a persisted session")
+        provider = self.row.provider or PETERSBURG
+        registered = row_for(provider)
+        server = registered.server_of(self.row.region) if registered is not None else None
+        egress = route(provider, self.row.region).value
+        return (
+            client_bucket(f"diary-active-session:{self.row.id}"),
+            client_bucket(f"diary-active-provider:{provider}:{server or provider}:{egress}"),
+            client_bucket(f"diary-active-egress:{egress}"),
+        )
+
+    def student_read_units(self, provider_calls: int = 1) -> int:
+        """Reserve a pupil lookup and ``provider_calls`` after it."""
+        if provider_calls < 0:
+            raise ValueError("provider call count cannot be negative")
+        return STUDENT_LOOKUP_UNITS + provider_calls
+
+    def window_read_units(self, start: Date, end: Date) -> int:
+        """Reserve this session's pupil lookup and range-read fan-out."""
+        return window_read_units(self.row.provider or PETERSBURG, start, end)
+
+    @asynccontextmanager
+    async def read_operation(self, units: int) -> AsyncIterator[None]:
+        """Admit one complete read before its first provider call.
+
+        The weighted session budget and every active slot are database-backed,
+        so v1, v2, daemon workers and serverless cold starts see one state. A
+        per-session slot keeps one bearer from occupying every provider slot;
+        provider-route and egress slots bound the shared resources behind it.
+        All are acquired through one short queue under one absolute deadline.
+        """
+        if self._operation_active:
+            raise RuntimeError("diary read operations cannot be nested")
+        if self.row.id is None:
+            raise RuntimeError("a diary read needs a persisted session")
+
+        budget_key = client_bucket(f"diary-read-session:{self.row.id}")
+        lease_specs = zip(
+            self._read_keys(),
+            (READS_PER_SESSION, READS_PER_PROVIDER_ROUTE, READS_PER_EGRESS),
+            strict=True,
+        )
+        leases: list[AttemptLease] = []
+        try:
+            async with asyncio.timeout(READ_OPERATION_BUDGET_SECONDS):
+                try:
+                    retry_after = await diary_read_limiter.spend(
+                        self.session, budget_key, units
+                    )
+                    if retry_after is not None:
+                        raise DiaryReadThrottled(retry_after)
+
+                    loop = asyncio.get_running_loop()
+                    queue_deadline = loop.time() + READ_QUEUE_SECONDS
+                    for key, limit in lease_specs:
+                        leases.append(
+                            await _wait_for_lease(
+                                self.session,
+                                key,
+                                limit=limit,
+                                queue_deadline=queue_deadline,
+                            )
+                        )
+
+                    self._operation_active = True
+                    yield
+                finally:
+                    self._operation_active = False
+                    for lease in reversed(leases):
+                        try:
+                            await lease.release(self.session)
+                        except Exception:  # noqa: BLE001 - its TTL returns the slot
+                            log.warning("could not release a diary read slot", exc_info=True)
+                            try:
+                                await self.session.rollback()
+                            except Exception:  # noqa: BLE001 - request cleanup owns the session
+                                log.warning(
+                                    "could not roll back after a diary slot release failed",
+                                    exc_info=True,
+                                )
+        except TimeoutError as failure:
+            try:
+                await self.session.rollback()
+            except Exception:  # noqa: BLE001 - preserve the useful upstream refusal
+                log.warning("could not roll back a timed-out diary read", exc_info=True)
+            raise UpstreamUnavailable("Дневник не ответил вовремя") from failure
+
     async def students(self) -> list[Student]:
-        return await self._call(self.connection.students())
+        return await self._call(self.connection.students)
 
     async def periods(self, group_id: int) -> list[AcademicPeriod]:
-        return await self._call(self.connection.periods(group_id))
+        return await self._call(lambda: self.connection.periods(group_id))
 
     async def subjects(self, group_id: int, period_id: int) -> list[Subject]:
-        return await self._call(self.connection.subjects(group_id, period_id))
+        return await self._call(lambda: self.connection.subjects(group_id, period_id))
 
     async def teachers(self, education_id: int) -> list[Teacher]:
-        return await self._call(self.connection.teachers(education_id))
+        return await self._call(lambda: self.connection.teachers(education_id))
 
     async def marks(self, education_id: int, date_from: Date, date_to: Date) -> list[Mark]:
-        return await self._call(self.connection.marks(education_id, date_from, date_to))
+        return await self._call(
+            lambda: self.connection.marks(education_id, date_from, date_to),
+            units=self.window_read_units(date_from, date_to) - STUDENT_LOOKUP_UNITS,
+        )
 
     async def schedule(
         self, education_id: int, date_from: Date, date_to: Date
     ) -> list[DiaryLesson]:
-        return await self._call(self.connection.schedule(education_id, date_from, date_to))
+        return await self._call(
+            lambda: self.connection.schedule(education_id, date_from, date_to),
+            units=self.window_read_units(date_from, date_to) - STUDENT_LOOKUP_UNITS,
+        )
 
     async def homework(
         self, education_id: int, date_from: Date, date_to: Date
     ) -> list[HomeworkItem]:
-        return await self._call(self.connection.homework(education_id, date_from, date_to))
+        return await self._call(
+            lambda: self.connection.homework(education_id, date_from, date_to),
+            units=self.window_read_units(date_from, date_to) - STUDENT_LOOKUP_UNITS,
+        )
 
     async def attendance(self, education_id: int) -> list[AttendanceEvent]:
-        return await self._call(self.connection.attendance(education_id))
+        return await self._call(lambda: self.connection.attendance(education_id))
 
     def today(self) -> Date:
         """The diary's own day, from the provider — one city's clock for
@@ -827,14 +1021,25 @@ class DiaryService:
 
     # ---- plumbing -----------------------------------------------------
 
-    async def _call(self, awaitable):
+    async def _call(self, operation, *, units: int = 1):
         """Run one provider read, then keep any refreshed credential.
+
+        API handlers reserve their whole operation before pupil lookup so a
+        fan-out cannot spend one call and only then be refused. A direct caller
+        still gets an operation here, with range methods charging their weekly
+        fan-out: bot and future code cannot bypass the database budget, shared
+        slots or absolute deadline by omitting the wider reservation.
 
         A ``SessionExpired`` expires the row and is re-raised untouched — the
         route turns it into the re-sign-in signal. Any other provider failure
         still re-seals first: the answer that failed to read may have carried a
         rotated token, and dropping it would replay the old one next call.
         """
+        if not self._operation_active:
+            async with self.read_operation(units):
+                return await self._call(operation, units=units)
+
+        awaitable = operation()
         try:
             result = await awaitable
         except SessionExpired:
