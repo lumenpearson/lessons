@@ -27,6 +27,14 @@ internal class CallObservation(private val expected: RequestCredentials? = null)
     }
 }
 
+/** A credential-minting answer paired with the server that actually returned it. */
+internal data class ServerAnswer<out T>(val value: T, val serverAddress: String)
+
+internal fun <T> CallObservation.bind(value: T): ServerAnswer<T> = ServerAnswer(
+    value,
+    credentials?.baseUrl ?: throw IOException("The response has no request identity"),
+)
+
 /** The official RPC adapter accepts a client, so the tagging view shares all expensive resources. */
 internal fun OkHttpClient.observing(observation: CallObservation): OkHttpClient = newBuilder().apply {
     interceptors().add(0, Interceptor { chain ->

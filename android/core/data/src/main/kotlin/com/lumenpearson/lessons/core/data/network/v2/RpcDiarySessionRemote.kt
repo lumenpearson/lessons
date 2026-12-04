@@ -10,6 +10,7 @@ import com.lumenpearson.lessons.contract.v2.GetDiaryCapabilitiesRequest
 import com.lumenpearson.lessons.contract.v2.GetDiaryCapabilitiesResponse
 import com.lumenpearson.lessons.core.data.repository.DiaryCapabilities
 import com.lumenpearson.lessons.core.data.repository.DiaryHandover
+import com.lumenpearson.lessons.core.data.repository.DiaryRegistration
 
 internal class RpcDiarySessionRemote(private val rpc: RpcCalls) : DiarySessionRemote {
     override suspend fun capabilities(): DiaryCapabilities {
@@ -19,11 +20,13 @@ internal class RpcDiarySessionRemote(private val rpc: RpcCalls) : DiarySessionRe
         return DiaryCapabilities(value.enabled, value.providersList.associate { it.provider to it.regionsList.toSet() })
     }
 
-    override suspend fun registerSession(handover: DiaryHandover) =
-        rpc.unary(Register, handover.rpcRequest(), CallObservation()).let { answer ->
+    override suspend fun registerSession(handover: DiaryHandover): ServerAnswer<DiaryRegistration> {
+        val observation = CallObservation()
+        return rpc.unary(Register, handover.rpcRequest(), observation).let { answer ->
             if (!answer.hasSession()) throw malformedV2Payload("The response has no diary session")
-            answer.session.canonicalSession().toRegistration(handover.target)
+            observation.bind(answer.session.canonicalSession().toRegistration(handover.target))
         }
+    }
 
     override suspend fun logout() {
         rpc.unary(Logout, DeleteDiarySessionRequest.getDefaultInstance(), CallObservation())

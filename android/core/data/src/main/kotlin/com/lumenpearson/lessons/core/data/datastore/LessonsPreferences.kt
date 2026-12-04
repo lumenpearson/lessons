@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStore
 import com.lumenpearson.lessons.core.data.network.RequestCredentials
+import com.lumenpearson.lessons.core.data.network.serverIdentity
 import com.lumenpearson.lessons.core.data.repository.AppSettings
 import com.lumenpearson.lessons.core.data.repository.ClassRole
 import com.lumenpearson.lessons.core.data.repository.ClassActionOwner
@@ -52,9 +53,9 @@ private val Context.lessonsDataStore: DataStore<Preferences> by preferencesDataS
     // the install. Replacing the file loses what was in it, which is what a
     // corrupt file has already done.
     corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
-    // Seals whatever bearer an older install left bare, before the first read
-    // of the process is served; see [TokenSealing].
-    produceMigrations = { listOf(TokenSealing(TokenVault.platform)) },
+    // Disables any credential too old to name its issuer, then seals any
+    // remaining bare bearer, before the first read is served.
+    produceMigrations = { listOf(CredentialOriginMigration(), TokenSealing(TokenVault.platform)) },
 )
 
 /**
@@ -146,7 +147,7 @@ internal class LessonsPreferences(
     internal val classOwner: Flow<ClassActionOwner?> = opened.map { current ->
         val credentials = current.requestCredentials()
         current.openActiveMembership(vault)?.let { member ->
-            ClassActionOwner(member.classId, credentials.baseUrl, member.token)
+            credentials.classToken?.let { token -> ClassActionOwner(member.classId, credentials.baseUrl, token) }
         }
     }.distinctUntilChanged()
 
@@ -185,10 +186,25 @@ internal class LessonsPreferences(
      * it is not about.
      */
     suspend fun addSession(value: Session) {
+        check(addSession(value, currentSettings().baseUrl)) { "The server changed while the membership was stored" }
+    }
+
+    /** Stores [value] only while its actual issuing server is still configured. */
+    internal suspend fun addSession(value: Session, issuingServer: String): Boolean {
+        val issuer = serverIdentity(issuingServer) ?: return false
+        var stored = false
         write { prefs ->
-            prefs.writeMemberships(prefs.memberships().withMembership(value.copy(token = vault.seal(value.token))))
+            if (serverIdentity(prefs.toSettings().baseUrl) != issuer) return@write
+            prefs.putMembership(value.copy(token = vault.seal(value.token)), issuer)
             prefs.activate(value.classId)
+            stored = true
         }
+        return stored
+    }
+
+    internal suspend fun usesServer(address: String): Boolean {
+        val issuer = serverIdentity(address) ?: return false
+        return serverIdentity(currentSettings().baseUrl) == issuer
     }
 
     /**
@@ -214,8 +230,7 @@ internal class LessonsPreferences(
      */
     suspend fun removeSession(classId: Long) {
         write { prefs ->
-            val remaining = prefs.memberships().filterNot { it.classId == classId }
-            prefs.writeMemberships(remaining)
+            val remaining = prefs.removeMembership(classId)
             prefs.remove(PreferenceKeys.roleKey(classId))
             prefs.remove(PreferenceKeys.roleAddressKey(classId))
             prefs.remove(PreferenceKeys.roleTokenKey(classId))
@@ -302,7 +317,12 @@ internal class LessonsPreferences(
     private val unlockedDiaryStore: DiarySessionStore by lazy {
         object : DiarySessionStore by this@LessonsPreferences {
             override suspend fun writeDiarySession(value: DiarySession) {
-                write { it.putDiarySession(value.copy(token = vault.seal(value.token))) }
+                val address = currentSettings().baseUrl
+                check(storeDiarySession(value, address)) { "The server changed while the diary session was stored" }
+            }
+
+            override suspend fun writeDiarySession(value: DiarySession, issuingServer: String): Boolean {
+                return storeDiarySession(value, issuingServer)
             }
 
             override suspend fun forgetDiary() {
@@ -318,8 +338,26 @@ internal class LessonsPreferences(
     }
 
     override suspend fun writeDiarySession(value: DiarySession) {
-        withDiaryIdentity { writeDiarySession(value) }
+        val address = currentSettings().baseUrl
+        check(writeDiarySession(value, address)) { "The server changed while the diary session was stored" }
     }
+
+    override suspend fun writeDiarySession(value: DiarySession, issuingServer: String): Boolean {
+        return withDiaryIdentity { storeDiarySession(value, issuingServer) }
+    }
+
+    private suspend fun storeDiarySession(value: DiarySession, issuingServer: String): Boolean {
+        val issuer = serverIdentity(issuingServer) ?: return false
+        var stored = false
+        write { prefs ->
+            if (serverIdentity(prefs.toSettings().baseUrl) != issuer) return@write
+            prefs.putDiarySession(value.copy(token = vault.seal(value.token)), issuer)
+            stored = true
+        }
+        return stored
+    }
+
+    override suspend fun usesDiaryServer(address: String): Boolean = usesServer(address)
 
     /** A bare `401`; see [dropDiaryToken]. */
     override suspend fun clearDiaryToken() {
@@ -487,11 +525,15 @@ internal class LessonsPreferences(
      * Both opened: what the file holds is sealed, and a sealed value sent as a
      * bearer is a `401` that signs the phone out of a class it is still in.
      */
-    private fun Preferences.requestCredentials(): RequestCredentials = RequestCredentials(
-        baseUrl = toSettings().baseUrl,
-        classToken = openActiveMembership(vault)?.token,
-        diaryToken = openDiarySession(vault)?.token,
-    )
+    private fun Preferences.requestCredentials(): RequestCredentials {
+        val baseUrl = toSettings().baseUrl
+        val issuer = serverIdentity(baseUrl)
+        return RequestCredentials(
+            baseUrl = baseUrl,
+            classToken = openActiveMembership(vault, issuer)?.token,
+            diaryToken = openDiarySession(vault)?.takeIf { this[DiaryKeys.ISSUER] == issuer }?.token,
+        )
+    }
 }
 
 /**

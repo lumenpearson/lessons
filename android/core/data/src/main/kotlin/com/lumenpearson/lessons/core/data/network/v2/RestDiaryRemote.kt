@@ -9,6 +9,7 @@ import com.lumenpearson.lessons.core.data.network.v2.dto.ResetCorrectionsRequest
 import com.lumenpearson.lessons.core.data.repository.DiaryCapabilities
 import com.lumenpearson.lessons.core.data.repository.DiaryField
 import com.lumenpearson.lessons.core.data.repository.DiaryHandover
+import com.lumenpearson.lessons.core.data.repository.DiaryRegistration
 import java.time.LocalDate
 import retrofit2.Retrofit
 
@@ -24,12 +25,14 @@ private class RestDiarySessionRemote(private val api: V2DiarySessionApi) : Diary
         return DiaryCapabilities(value.enabled, value.providers.associate { it.provider to it.regions.toSet() })
     }
 
-    override suspend fun registerSession(handover: DiaryHandover) =
-        RestRefusals.request { api.register(handover.restRequest(), it) }.let { response ->
+    override suspend fun registerSession(handover: DiaryHandover): ServerAnswer<DiaryRegistration> {
+        val observation = CallObservation()
+        return RestRefusals.request(observation) { api.register(handover.restRequest(), it) }.let { response ->
             val session = RestRefusals.body(response).session
                 ?: throw malformedV2Payload("The response has no diary session", response.code())
-            session.toRegistration(handover.target, response.code())
+            observation.bind(session.toRegistration(handover.target, response.code()))
         }
+    }
 
     override suspend fun logout() {
         RestRefusals.body(RestRefusals.request { api.logout(it) })

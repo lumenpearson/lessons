@@ -17,7 +17,7 @@ internal interface DiaryRemote : DiarySessionRemote, DiaryReadRemote, DiaryCorre
 
 internal interface DiarySessionRemote {
     suspend fun capabilities(): DiaryCapabilities
-    suspend fun registerSession(handover: DiaryHandover): DiaryRegistration
+    suspend fun registerSession(handover: DiaryHandover): ServerAnswer<DiaryRegistration>
     suspend fun logout()
 }
 

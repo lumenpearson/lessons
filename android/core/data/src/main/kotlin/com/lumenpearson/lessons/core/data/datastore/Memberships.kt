@@ -26,11 +26,10 @@ import kotlinx.serialization.json.jsonArray
  *
  * Split out of [LessonsPreferences] so it can be read and exercised without a
  * Context: every decision here is a pure function of the stored keys, and the
- * one that matters most cannot be reached through the public API at all — an
- * install made before the list existed has to keep working, and getting that
- * wrong signs somebody out of a class they are in, or shows four screens of
- * introduction to a user who has been in the app since September. There is no
- * screen that would report either; a test is the only thing that can.
+ * one that matters most cannot be reached through the public API at all. The
+ * codec still has to read the old flat shape so migration can identify it and
+ * preserve onboarding state; [CredentialOriginMigration] then disables its
+ * unbound bearer because no old field can prove which server issued it.
  */
 
 /**
@@ -48,6 +47,8 @@ private data class StoredSession(
     val className: String = "",
     val school: String? = null,
     val token: String = "",
+    /** Canonical server identity that issued [token]; absent only before migration. */
+    val issuer: String? = null,
     /**
      * The class's diary binding, as a raw element decoded on its own
      * ([storedBinding]): a binding this build cannot read must cost the
@@ -114,8 +115,8 @@ private val membershipJson = Json {
  *
  * @see MembershipKeys
  */
-internal fun Preferences.memberships(): List<Session> {
-    val raw = this[MembershipKeys.SESSIONS] ?: return listOfNotNull(legacyMembership())
+private fun Preferences.storedMemberships(): List<StoredSession> {
+    val raw = this[MembershipKeys.SESSIONS] ?: return listOfNotNull(legacyStoredMembership())
     val array = runCatching { membershipJson.parseToJsonElement(raw).jsonArray }
         .getOrNull()
         ?: return emptyList()
@@ -123,17 +124,31 @@ internal fun Preferences.memberships(): List<Session> {
         val stored = runCatching { membershipJson.decodeFromJsonElement<StoredSession>(element) }
             .getOrNull()
             ?: return@mapNotNull null
-        stored.token.takeIf { it.isNotBlank() }?.let { token ->
-            Session(
-                classId = stored.classId,
-                className = stored.className,
-                school = stored.school,
-                token = token,
-                diary = storedBinding(stored.diary),
-            )
-        }
+        stored.takeIf { it.token.isNotBlank() }
     }
 }
+
+private fun Preferences.legacyStoredMembership(): StoredSession? = legacyMembership()?.let { legacy ->
+    StoredSession(
+        legacy.classId,
+        legacy.className,
+        legacy.school,
+        legacy.token,
+        this[MembershipKeys.ISSUER],
+        legacy.diary?.stored(),
+    )
+}
+
+private fun StoredSession.session() = Session(
+    classId = classId,
+    className = className,
+    school = school,
+    token = token,
+    diary = storedBinding(diary),
+)
+
+/** Every membership without its storage-only issuing-server identity. */
+internal fun Preferences.memberships(): List<Session> = storedMemberships().map(StoredSession::session)
 
 /**
  * The membership being shown.
@@ -161,13 +176,29 @@ private fun Preferences.activeAmong(all: List<Session>): Session? {
  * is, replaces it by class.
  */
 internal fun Preferences.openMemberships(vault: TokenVault): List<Session> =
-    memberships().mapNotNull { stored -> vault.open(stored.token)?.let { stored.copy(token = it) } }
+    storedMemberships().mapNotNull { stored ->
+        vault.open(stored.token)?.let { stored.copy(token = it).session() }
+    }
 
 /**
  * [activeMembership] among the ones that open, so a class whose token is lost
  * is never the one on screen: the next class is, or none.
  */
 internal fun Preferences.openActiveMembership(vault: TokenVault): Session? = activeAmong(openMemberships(vault))
+
+/** The active membership only when [issuer] is the server that minted it. */
+internal fun Preferences.openActiveMembership(vault: TokenVault, issuer: String?): Session? {
+    if (issuer == null) return null
+    val stored = activeStoredMembership() ?: return null
+    if (stored.issuer != issuer) return null
+    return vault.open(stored.token)?.let { stored.copy(token = it).session() }
+}
+
+private fun Preferences.activeStoredMembership(): StoredSession? {
+    val all = storedMemberships()
+    val active = this[MembershipKeys.ACTIVE_CLASS_ID]
+    return all.firstOrNull { it.classId == active } ?: all.firstOrNull()
+}
 
 /**
  * The list [raw] with every token still stored bare sealed through [vault], or
@@ -194,6 +225,17 @@ internal fun sealedMembershipList(raw: String, vault: TokenVault): String? {
     return if (changed) JsonArray(sealed).toString() else null
 }
 
+/** Whether a pre-binding list still has a bearer with no issuing server. */
+internal fun membershipListNeedsIssuer(raw: String): Boolean {
+    val array = runCatching { membershipJson.parseToJsonElement(raw).jsonArray }.getOrNull() ?: return false
+    return array.any { element ->
+        val record = element as? JsonObject ?: return@any false
+        val token = (record["token"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+        val issuer = (record["issuer"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+        !token.isNullOrBlank() && issuer.isNullOrBlank()
+    }
+}
+
 /** Whether [raw] holds a record whose token is still stored bare; see [sealedMembershipList]. */
 internal fun membershipListHoldsBareToken(raw: String): Boolean {
     val array = runCatching { membershipJson.parseToJsonElement(raw).jsonArray }.getOrNull() ?: return false
@@ -210,8 +252,8 @@ internal fun isBare(token: String?): Boolean = !token.isNullOrBlank() && !TokenV
  * The one membership the app used to hold, in four flat keys.
  *
  * Read only when the list is absent, which is exactly an install made before
- * the list existed. Everything else about that install — its settings, its
- * server address, its diary — is untouched by the move.
+ * the list existed. Production migration disables its unbound bearer before
+ * this read; the fallback remains for format migration and damaged stores.
  */
 internal fun Preferences.legacyMembership(): Session? {
     val token = this[MembershipKeys.TOKEN]?.takeIf { it.isNotBlank() } ?: return null
@@ -247,13 +289,42 @@ internal fun List<Session>.withMembership(joined: Session): List<Session> =
  * ever disagree with it.
  */
 internal fun MutablePreferences.writeMemberships(value: List<Session>) {
+    writeStoredMemberships(value.map {
+        StoredSession(it.classId, it.className, it.school, it.token, diary = it.diary?.stored())
+    })
+}
+
+/** Replaces or appends one membership while retaining every other issuer. */
+internal fun MutablePreferences.putMembership(value: Session, issuer: String) {
+    val joined = StoredSession(
+        value.classId, value.className, value.school, value.token, issuer, value.diary?.stored(),
+    )
+    val current = storedMemberships()
+    writeStoredMemberships(
+        if (current.any { it.classId == joined.classId }) {
+            current.map { if (it.classId == joined.classId) joined else it }
+        } else {
+            current + joined
+        },
+    )
+}
+
+/** Removes one membership without dropping the issuers of the survivors. */
+internal fun MutablePreferences.removeMembership(classId: Long): List<Session> {
+    val remaining = storedMemberships().filterNot { it.classId == classId }
+    writeStoredMemberships(remaining)
+    return remaining.map(StoredSession::session)
+}
+
+private fun MutablePreferences.writeStoredMemberships(value: List<StoredSession>) {
     this[MembershipKeys.SESSIONS] = membershipJson.encodeToString(
-        value.map { StoredSession(it.classId, it.className, it.school, it.token, it.diary?.stored()) },
+        value,
     )
     remove(MembershipKeys.TOKEN)
     remove(MembershipKeys.CLASS_ID)
     remove(MembershipKeys.CLASS_NAME)
     remove(MembershipKeys.SCHOOL)
+    remove(MembershipKeys.ISSUER)
 }
 
 /** Forgets every membership, both the list and the keys it replaced. */
@@ -264,6 +335,7 @@ internal fun MutablePreferences.clearMemberships() {
     remove(MembershipKeys.CLASS_ID)
     remove(MembershipKeys.CLASS_NAME)
     remove(MembershipKeys.SCHOOL)
+    remove(MembershipKeys.ISSUER)
 }
 
 /** The keys the rest of this file is about. */
@@ -279,6 +351,7 @@ internal object MembershipKeys {
     // absent — an install made before the list existed — and removed the first
     // time the list is written. Do not write these again.
     val TOKEN = stringPreferencesKey("session_token")
+    val ISSUER = stringPreferencesKey("session_token_issuer")
     val CLASS_ID = longPreferencesKey("session_class_id")
     val CLASS_NAME = stringPreferencesKey("session_class_name")
     val SCHOOL = stringPreferencesKey("session_school")

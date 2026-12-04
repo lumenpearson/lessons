@@ -21,6 +21,7 @@ import com.lumenpearson.lessons.core.data.repository.DiaryTargetCodec
  */
 internal object DiaryKeys {
     val TOKEN = stringPreferencesKey("diary_token")
+    val ISSUER = stringPreferencesKey("diary_token_issuer")
     val LOGIN = stringPreferencesKey("diary_login")
     val TARGET = stringPreferencesKey("diary_target")
     val STUDENT_ID = longPreferencesKey("diary_student_id")
@@ -49,8 +50,9 @@ internal fun Preferences.toDiaryTarget(): DiaryTarget? {
  * written as it is handed in, so the caller seals it first — see
  * `LessonsPreferences.writeDiarySession`.
  */
-internal fun MutablePreferences.putDiarySession(value: DiarySession) {
+internal fun MutablePreferences.putDiarySession(value: DiarySession, issuer: String? = null) {
     this[DiaryKeys.TOKEN] = value.token
+    if (issuer == null) remove(DiaryKeys.ISSUER) else this[DiaryKeys.ISSUER] = issuer
     this[DiaryKeys.LOGIN] = value.login
     this[DiaryKeys.TARGET] = DiaryTargetCodec.encode(value.target)
 }
@@ -69,11 +71,13 @@ internal fun MutablePreferences.dropDiaryToken() {
         toDiaryTarget()?.let { this[DiaryKeys.TARGET] = DiaryTargetCodec.encode(it) }
     }
     remove(DiaryKeys.TOKEN)
+    remove(DiaryKeys.ISSUER)
 }
 
 /** Signing out: everything about the diary account, and nothing about the class. */
 internal fun MutablePreferences.dropDiary() {
     remove(DiaryKeys.TOKEN)
+    remove(DiaryKeys.ISSUER)
     remove(DiaryKeys.LOGIN)
     remove(DiaryKeys.TARGET)
     remove(DiaryKeys.STUDENT_ID)

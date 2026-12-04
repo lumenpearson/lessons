@@ -130,21 +130,35 @@ class RequestCredentialsTest {
         )
     }
 
-    /** The base-URL half: a new address is where the very next request goes. */
+    /** A new address takes the next request, but never the old server's credentials. */
     @Test
     fun `a new server address takes the very next request`() = runBlocking {
         answering(MockWebServer()).use { other ->
             val preferences = LessonsPreferences(MemoryStore(), vault)
-            preferences.updateSettings { it.copy(baseUrl = server.url("/").toString()) }
+            val original = server.url("/school/").toString()
+            preferences.updateSettings { it.copy(baseUrl = original) }
+            preferences.addSession(session(7, "token-7"))
+            preferences.writeDiarySession(DiarySession(login = "parent", token = "diary-1"))
             val client = NetworkModule.okHttpClient(preferences.credentials::current, cleartext = { true })
-            authorizationOn(client, "/api/v1/warmup")
-            assertEquals(1, server.requestCount)
+            assertEquals("Bearer token-7", authorizationOn(client, "/api/v1/bundle"))
+            assertEquals("Bearer diary-1", authorizationOn(client, "/api/v1/diary/days"))
 
-            preferences.updateSettings { it.copy(baseUrl = other.url("/").toString()) }
-            authorizationOn(client, "/api/v1/warmup", at = other)
+            preferences.updateSettings { it.copy(baseUrl = other.url("/successor/").toString()) }
+            assertNull(authorizationOn(client, "/api/v1/bundle", at = other))
+            assertNull(authorizationOn(client, "/api/v1/diary/days", at = other))
+            assertNull(
+                authorizationOn(client, "/api/rpc/lessons.v2.ScheduleService/GetScheduleWindow", at = other),
+            )
+            assertNull(authorizationOn(client, "/api/rpc/lessons.v2.DiaryService/ListStudents", at = other))
 
-            assertEquals("the old server heard nothing more", 1, server.requestCount)
-            assertEquals(1, other.requestCount)
+            assertEquals("the old server heard nothing more", 2, server.requestCount)
+            assertEquals(4, other.requestCount)
+
+            // Textual spelling changes do not cost a sign-in, and returning to
+            // the issuing reverse-proxy origin makes the retained identities usable again.
+            preferences.updateSettings { it.copy(baseUrl = original.removeSuffix("/")) }
+            assertEquals("Bearer token-7", authorizationOn(client, "/api/v1/bundle"))
+            assertEquals("Bearer diary-1", authorizationOn(client, "/api/v1/diary/days"))
         }
     }
 

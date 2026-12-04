@@ -15,6 +15,7 @@ import com.lumenpearson.lessons.core.data.network.v2.CallObservation
 import com.lumenpearson.lessons.core.data.network.v2.RemoteError
 import com.lumenpearson.lessons.core.data.network.v2.ScheduleRemote
 import com.lumenpearson.lessons.core.data.network.v2.ScheduleRemoteResult
+import com.lumenpearson.lessons.core.data.network.v2.ServerAnswer
 import com.lumenpearson.lessons.core.model.SchoolClassInfo
 import com.lumenpearson.lessons.core.model.SchoolDay
 import com.lumenpearson.lessons.core.model.Timetable
@@ -240,7 +241,9 @@ class V2InFlightMembershipTest {
             membership = ScheduleMembership(preferences) { sessions.rejectRequest(it) })
         val sessions: SessionRepositoryImpl = SessionRepositoryImpl(
             preferences, RestServerStatusRemote(NoCalls::warmup), timetable,
-            JoinRemote { _, _ -> Session(7, "Class 7", null, "synthetic-replacement") },
+            JoinRemote { _, _ ->
+                ServerAnswer(Session(7, "Class 7", null, "synthetic-replacement"), "https://school.invalid/")
+            },
             ioDispatcher = UnconfinedTestDispatcher())
 
         suspend fun seed() {
