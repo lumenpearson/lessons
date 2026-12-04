@@ -45,5 +45,6 @@ USER lessons
 
 EXPOSE 8000
 
-# One process runs both the read API and the Telegram long-poll loop.
-CMD ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# One process runs both the read API and the Telegram long-poll loop. Calendar
+# feed bearers live in paths, so raw request targets must never reach logs.
+CMD ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
