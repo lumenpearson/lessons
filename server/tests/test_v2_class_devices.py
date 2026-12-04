@@ -75,7 +75,7 @@ async def test_the_list_is_v1_s_list_in_v2_s_shape(v2, v2_tokens, school_class) 
         "viewer phone": "2001",
         "editor phone": "2002",
         "admin phone": "2003",
-        "owner phone": "2004",
+        "owner phone": "1000",
     }
 
 

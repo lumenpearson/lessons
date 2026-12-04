@@ -1263,13 +1263,13 @@ async def test_every_management_page_renders(session, school_class):
     whose payload will not pack, a keyboard built from an empty list, a name
     that is ``None``.
     """
-    session.add(BotUser(telegram_id=42, class_id=school_class.id, role=Role.OWNER))
+    session.add(BotUser(telegram_id=1000, class_id=school_class.id, role=Role.ADMIN))
     session.add(
         DeviceToken(
             token_hash="hash-view",
             class_id=school_class.id,
             device_name="Pixel 8",
-            telegram_id=42,
+            telegram_id=1000,
         )
     )
     session.add(Subject(class_id=school_class.id, name="Алгебра", color="#5B6ABF"))
@@ -3042,7 +3042,7 @@ async def test_a_fortnightly_lesson_counts_as_half_an_hour_a_week(session, schoo
 
 
 async def test_the_stats_card_counts_the_people_and_the_phones(session, school_class):
-    session.add(BotUser(telegram_id=1, class_id=school_class.id, role=Role.OWNER))
+    session.add(BotUser(telegram_id=1000, class_id=school_class.id, role=Role.ADMIN))
     session.add(BotUser(telegram_id=2, class_id=school_class.id, role=Role.EDITOR))
     session.add(BotUser(telegram_id=3, class_id=school_class.id, role=Role.EDITOR))
     session.add(DeviceToken(token_hash="s1", class_id=school_class.id))
@@ -3069,7 +3069,7 @@ async def test_the_stats_card_counts_the_people_and_the_phones(session, school_c
 
 async def test_the_stats_card_of_a_class_with_no_timetable_says_so(session):
     bare = SchoolClass(name="10Б", join_code="BARE01")
-    bare_user = BotUser(telegram_id=9, class_id=0, role=Role.OWNER)
+    bare_user = BotUser(telegram_id=1000, class_id=0, role=Role.ADMIN)
     session.add(bare)
     await session.flush()
     bare_user.class_id = bare.id

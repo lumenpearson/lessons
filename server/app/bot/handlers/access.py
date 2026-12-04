@@ -35,6 +35,7 @@ from app.security import normalise_phone
 from app.services import audit, device_invites, diary_link, gone, reminders
 from app.services import diary as diary_service
 from app.services.manage import classes as classes_service
+from app.services.roles import effective_membership_role
 
 router = Router(name="access")
 
@@ -75,6 +76,12 @@ JOIN_MODE_TEXT = {
 
 def _grantable_roles(actor: Role) -> list[Role]:
     return [role for role in (Role.VIEWER, Role.EDITOR, Role.ADMIN) if can_grant(actor, role)]
+
+
+def _member_role(member: BotUser) -> Role:
+    role = effective_membership_role(member.telegram_id, member.role)
+    assert role is not None
+    return role
 
 
 def _int_or_none(raw: str) -> int | None:
@@ -479,7 +486,10 @@ async def pick_member(
     rows = [
         [
             InlineKeyboardButton(
-                text=f"{member.full_name or member.telegram_id} — {member.role.title_ru}",
+                text=(
+                    f"{member.full_name or member.telegram_id} — "
+                    f"{_member_role(member).title_ru}"
+                ),
                 callback_data=AccessAction(
                     action="set_role", value=str(member.telegram_id)
                 ).pack(),
@@ -557,11 +567,12 @@ async def apply_role(
         return
 
     # Guard against an admin demoting somebody at or above their own level.
-    if member.role.rank >= role.rank:
+    member_role = _member_role(member)
+    if member_role.rank >= role.rank:
         await callback.answer("Нельзя менять роль этого пользователя", show_alert=True)
         return
 
-    was = member.role
+    was = member_role
 
     async def write() -> None:
         await gone.lock_parent(session, SchoolClass, school_class.id)
@@ -611,7 +622,8 @@ async def revoke(
     if member is None:
         await callback.answer("Пользователь не найден", show_alert=True)
         return
-    if member.role.rank >= role.rank:
+    member_role = _member_role(member)
+    if member_role.rank >= role.rank:
         await callback.answer("Нельзя убрать доступ этому пользователю", show_alert=True)
         return
 

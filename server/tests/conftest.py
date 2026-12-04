@@ -644,8 +644,8 @@ async def v2_tokens(session, school_class) -> dict[str, str]:
 
     ``unlinked`` is the class code's anonymous phone; ``viewer`` to ``owner``
     are phones linked to members of those roles; ``stranger`` is linked to
-    an account that is no member; ``diary`` is a live diary session.
-    Telegram ids start at 2001, clear of the ``OWNER_IDS`` this file sets.
+    an account that is no member; ``diary`` is a live diary session. The owner
+    uses the configured id and stores only ADMIN, as class creation does.
     """
     from datetime import datetime
 
@@ -659,7 +659,7 @@ async def v2_tokens(session, school_class) -> dict[str, str]:
         ("viewer", 2001, Role.VIEWER),
         ("editor", 2002, Role.EDITOR),
         ("admin", 2003, Role.ADMIN),
-        ("owner", 2004, Role.OWNER),
+        ("owner", 1000, Role.ADMIN),
         ("stranger", 2005, None),
     ):
         token = f"v2-{name}-token"

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from html import escape
 
+from app.services.roles import effective_membership_role
 from app.wording import clamp, cut, more_line
 
 #: Members listed on «👥 Доступ», and the number the role picker builds its
@@ -48,7 +49,9 @@ def render_access_list(members: list, invites: list, limit: int) -> str:
         for member in members[:ACCESS_MEMBERS_MAX]:
             name = escape(member.full_name or member.username or str(member.telegram_id))
             handle = f" (@{escape(member.username)})" if member.username else ""
-            lines.append(f"• {name}{handle} — <b>{member.role.title_ru}</b>")
+            role = effective_membership_role(member.telegram_id, member.role)
+            assert role is not None
+            lines.append(f"• {name}{handle} — <b>{role.title_ru}</b>")
         lines.extend(more_line(len(members), ACCESS_MEMBERS_MAX))
     else:
         lines.append("<i>Пока никого нет.</i>")

@@ -25,6 +25,7 @@ from app.models import (
     TimetableEntry,
     WeekParity,
 )
+from app.services.roles import effective_membership_role
 
 #: Subjects listed before «… и ещё N».
 MAX_SUBJECT_ROWS = 15
@@ -53,11 +54,13 @@ async def class_stats(session: AsyncSession, school_class: SchoolClass) -> dict:
     subjects = sorted(hours.items(), key=lambda item: (-item[1], item[0]))
 
     members_rows = await session.execute(
-        select(BotUser.role, func.count())
-        .where(BotUser.class_id == class_id)
-        .group_by(BotUser.role)
+        select(BotUser.telegram_id, BotUser.role).where(BotUser.class_id == class_id)
     )
-    members_by_role: dict[Role, int] = {role: int(count) for role, count in members_rows}
+    members_by_role: dict[Role, int] = {}
+    for telegram_id, stored_role in members_rows:
+        role = effective_membership_role(telegram_id, stored_role)
+        assert role is not None
+        members_by_role[role] = members_by_role.get(role, 0) + 1
 
     return {
         "today": today,
