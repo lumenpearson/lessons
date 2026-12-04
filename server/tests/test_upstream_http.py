@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import asyncio
 import gzip
+import zlib
 from collections.abc import AsyncIterator
 
 import httpx
 import pytest
 
+from app import upstream_http
 from app.upstream_http import ResponseTooLarge, bounded_request
 
 
@@ -40,6 +42,41 @@ class _ProgressingStream(httpx.AsyncByteStream):
         self.closed = True
 
 
+@pytest.mark.parametrize(
+    ("encoding", "window_bits"),
+    [("gzip", zlib.MAX_WBITS | 16), ("deflate", zlib.MAX_WBITS), ("deflate", -zlib.MAX_WBITS)],
+)
+async def test_normal_compressed_response_is_decoded_once(
+    encoding: str, window_bits: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(upstream_http, "_WIRE_CHUNK_BYTES", 8)
+    document = b'{"school":"Example"}'
+    compressor = zlib.compressobj(wbits=window_bits)
+    compressed = compressor.compress(document) + compressor.flush()
+    stream = _ObservedStream(compressed[:5], compressed[5:])
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            headers={
+                "content-encoding": encoding,
+                "set-cookie": "session=rotated; Path=/",
+            },
+            stream=stream,
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(answer)) as client:
+        response = await bounded_request(
+            client, "GET", "https://upstream.test/", max_bytes=128, deadline=1
+        )
+
+    assert response.json() == {"school": "Example"}
+    assert response.cookies.get("session") == "rotated"
+    assert response.headers["content-length"] == str(len(document))
+    assert "content-encoding" not in response.headers
+    assert stream.closed is True
+
+
 async def test_declared_oversize_is_refused_before_body_read() -> None:
     stream = _ObservedStream(b"small")
 
@@ -59,12 +96,13 @@ async def test_declared_oversize_is_refused_before_body_read() -> None:
 async def test_decoded_oversize_is_refused_after_decompression() -> None:
     decoded = b"a" * 101
     encoded = gzip.compress(decoded)
+    stream = _ObservedStream(encoded)
 
     def answer(request: httpx.Request) -> httpx.Response:
         return httpx.Response(
             200,
             headers={"content-encoding": "gzip", "content-length": str(len(encoded))},
-            content=encoded,
+            stream=stream,
         )
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(answer)) as client:
@@ -72,6 +110,8 @@ async def test_decoded_oversize_is_refused_after_decompression() -> None:
             await bounded_request(
                 client, "GET", "https://upstream.test/", max_bytes=100, deadline=1
             )
+
+    assert stream.closed is True
 
 
 async def test_progressing_body_still_meets_absolute_deadline() -> None:
