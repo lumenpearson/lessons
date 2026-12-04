@@ -22,6 +22,7 @@ from fastapi import FastAPI
 from starlette.responses import JSONResponse
 from starlette.routing import Mount
 
+from app.api.body_limit import V1BodyLimitMiddleware
 from app.api.cron import router as cron_router
 from app.api.diary import router as diary_router
 from app.api.diary_web import router as diary_web_router
@@ -181,6 +182,9 @@ app = FastAPI(
 # provider is lazy, and `Settings` is `get_settings()`, which has already been
 # called by `app.db` at import.
 setup_dishka(container(), app)
+# Typed FastAPI bodies are parsed before their endpoints run.  Count v1's ASGI
+# receive stream here, before that parser and any route-local throttling.
+app.add_middleware(V1BodyLimitMiddleware)
 app.include_router(public_router)
 # The electronic diary of Saint Petersburg, behind its own bearer and its own
 # prefix. Mounted unconditionally: it needs no configuration of ours, only a
