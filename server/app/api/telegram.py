@@ -107,6 +107,10 @@ async def telegram_webhook(
 
     try:
         payload = await request.json()
+    except HTTPException:
+        # The v1 receive boundary raises 413 while a streamed oversized body
+        # is being read; keep that refusal instead of calling it malformed JSON.
+        raise
     except Exception:  # noqa: BLE001 - any malformed body is the same answer
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail="Body is not JSON"

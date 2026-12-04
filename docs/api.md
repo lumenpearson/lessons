@@ -112,6 +112,7 @@ to the log.
 | `403` | The device is not linked, or its account lacks the role (`detail` says which). On `/join` it is the one refusal below that is not about the code being wrong: the class takes personal invites only |
 | `404` | Join code, class, homework, task or event does not exist - or is not this class's. On a write to homework, a substitution, an event, a day, a task, `/me`, or `/manage`'s subjects, bell schedules, devices, access requests, class and term scheme, also a row another write deleted between this one's read and its commit (#384, #654), with the sentence a request for a missing row of that kind gets — `Class no longer exists` for `/me` and the scheme, whose class was deleted with its devices and its terms; nothing is written. Two writes answer that race with another status: a term moved by `PUT /manage/terms/{index}` with its own `422`, «Такого периода нет.», and a diary correction with a `409` (below). A timetable import whose class or expected default bell schedule disappeared also answers `404`, `Unknown bell schedule`, and rolls back without recreating the deleted parent (#657) |
 | `409` | On `/join`: the class already holds as many live phones as its class code admits. The code is right; a personal code from the bot still joins. On `PUT /diary/students/{id}/overrides`: the correction was reset or cleared by another write between this one's read and its commit (#654) |
+| `413` | The request body is larger than 4 MiB, or larger than 16 KiB on `/diary/login` and `/diary/session`; the streaming body is stopped before parsing |
 | `422` | Parameter out of range or body invalid |
 | `429` | Too many failed join attempts |
 
@@ -1449,6 +1450,7 @@ where they are visible as corrections and are reversible.
 | `403` | on `/diary/session` only: the account has no pupil | say so; signing in again will not change it |
 | `404` | this account has no such child | — |
 | `409` | on `/diary/session` only: the diary will not take this session from this server | say it is not the password; do not retry by itself |
+| `413` | on `/diary/login` and `/diary/session`, the body is larger than 16 KiB and was stopped before parsing or counting an attempt | send only the documented credential fields |
 | `422` | on reads, the date range is inverted or wider than 62 days; on `PUT .../overrides`, the correction was refused: an unknown `target` — a number in it spelled any way but the server's own included (#393) — an uncorrectable field, or an empty value where empty is not allowed; on `/login` and `/session`, a body or a region this server will not sign in with | on a read, fix the range; on a correction, show `detail` |
 | `429` | on `/diary/login` and `/diary/session` together, ten counted failures or twenty sessions opened from this address inside fifteen minutes | wait out `Retry-After`, and do not blame the password |
 | `502` | the diary answered incomprehensibly | say that the service has changed |
