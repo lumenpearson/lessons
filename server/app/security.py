@@ -176,6 +176,50 @@ class JoinThrottle:
             attempt_id=None, retry_after=max(await self.blocked_for(session, key) or 0.0, 1.0)
         )
 
+    async def spend(self, session: AsyncSession, key: str, units: int) -> float | None:
+        """Permanently take weighted units from this window, or return its wait.
+
+        Diary reads use one row per possible upstream call, so a weekly fan-out
+        costs more than a pupil-list read without adding another counter whose
+        state a serverless cold start could lose. The rows are committed before
+        the protected work. A concurrent batch may be refused conservatively
+        after seeing another batch, but no combination can admit more than the
+        limit: every admitted batch observed the committed total at or below it.
+
+        Unlike :meth:`admit`, a successful spend has no outcome that forgives
+        it. A provider call was reserved and the unit remains spent even when
+        that call later fails.
+        """
+        from app.models import JoinAttempt
+
+        if units <= 0:
+            raise ValueError("spend at least one unit")
+        if units > self.limit:
+            return self.window
+
+        now = _utcnow()
+        attempts = [JoinAttempt(client_key=key, created_at=now) for _ in range(units)]
+        session.add_all(attempts)
+        await session.flush()
+        attempt_ids = [attempt.id for attempt in attempts]
+        await self._prune(session, now)
+        await session.commit()
+
+        counted = await session.scalar(
+            select(func.count())
+            .select_from(JoinAttempt)
+            .where(
+                JoinAttempt.client_key == key,
+                JoinAttempt.created_at > now - timedelta(seconds=self.window),
+            )
+        )
+        if (counted or 0) <= self.limit:
+            return None
+
+        retry_after = await self.blocked_for(session, key)
+        await self._drop_many(session, attempt_ids)
+        return max(retry_after or 0.0, 1.0)
+
     async def forgive(self, session: AsyncSession, admission: Admission) -> None:
         """Take back an attempt :meth:`admit` counted, because it turned out not
         to be one this door counts — a success, or nothing having judged it.
@@ -184,9 +228,12 @@ class JoinThrottle:
             await self._drop(session, admission.attempt_id)
 
     async def _drop(self, session: AsyncSession, attempt_id: int) -> None:
+        await self._drop_many(session, [attempt_id])
+
+    async def _drop_many(self, session: AsyncSession, attempt_ids: list[int]) -> None:
         from app.models import JoinAttempt
 
-        await session.execute(delete(JoinAttempt).where(JoinAttempt.id == attempt_id))
+        await session.execute(delete(JoinAttempt).where(JoinAttempt.id.in_(attempt_ids)))
         await session.commit()
 
     async def _prune(self, session: AsyncSession, now: datetime) -> None:
@@ -259,6 +306,73 @@ def _utcnow() -> datetime:
     return datetime.now(UTC).replace(tzinfo=None)
 
 
+@dataclass(frozen=True)
+class AttemptLease:
+    """A short database-backed slot held while shared upstream work runs.
+
+    The row makes the slot visible to every process. It is normally deleted in
+    :meth:`release`; ``ttl`` makes a process killed during an upstream call stop
+    occupying capacity without needing a scheduler. ``try_acquire`` writes
+    first and counts after the commit, as :class:`JoinThrottle` does, so a burst
+    cannot make every worker observe an empty pool and enter together.
+    """
+
+    attempt_id: int
+
+    @classmethod
+    async def try_acquire(
+        cls,
+        session: AsyncSession,
+        key: str,
+        *,
+        limit: int,
+        ttl: float,
+    ) -> AttemptLease | None:
+        """Take one of ``limit`` live slots for ``key``, or return ``None``."""
+        from app.models import JoinAttempt
+
+        if limit <= 0:
+            raise ValueError("a lease needs at least one slot")
+        if ttl <= 0:
+            raise ValueError("a lease needs a positive lifetime")
+
+        now = _utcnow()
+        cutoff = now - timedelta(seconds=ttl)
+        await session.execute(
+            delete(JoinAttempt).where(
+                JoinAttempt.client_key == key,
+                JoinAttempt.created_at <= cutoff,
+            )
+        )
+        attempt = JoinAttempt(client_key=key, created_at=now)
+        session.add(attempt)
+        await session.flush()
+        attempt_id = attempt.id
+        await session.commit()
+
+        active = await session.scalar(
+            select(func.count())
+            .select_from(JoinAttempt)
+            .where(
+                JoinAttempt.client_key == key,
+                JoinAttempt.created_at > cutoff,
+            )
+        )
+        if (active or 0) <= limit:
+            return cls(attempt_id)
+
+        await session.execute(delete(JoinAttempt).where(JoinAttempt.id == attempt_id))
+        await session.commit()
+        return None
+
+    async def release(self, session: AsyncSession) -> None:
+        """Return the slot. A lost release expires at the acquisition TTL."""
+        from app.models import JoinAttempt
+
+        await session.execute(delete(JoinAttempt).where(JoinAttempt.id == self.attempt_id))
+        await session.commit()
+
+
 # ---------------------------------------------------------------------------
 # The limiters, one instance each
 #
@@ -267,7 +381,7 @@ def _utcnow() -> datetime:
 # instance of a limiter would be a second budget: a caller alternating the two
 # versions would get thirty wrong join codes from each
 # (`docs/specs/2026-10-05-server-v2-design.md`, decision 11). So each lives
-# here, once, and the routers re-export the names their tests import.
+# here, once; routers keep re-exporting the older names their tests import.
 # ---------------------------------------------------------------------------
 
 #: Wrong join codes one caller may try in a quarter of an hour.
@@ -325,6 +439,18 @@ diary_login_limiter = JoinThrottle(limit=10, window=900.0)
 #: spare; the window is the other limiters', as `JoinThrottle` requires.
 diary_open_limiter = JoinThrottle(limit=20, window=900.0)
 
+#: Upstream calls one live diary session may reserve in a quarter of an hour.
+#:
+#: This is a session budget rather than an address budget: after sign-in the
+#: bearer is the authority that spends shared provider capacity, and v1 and v2
+#: both resolve it to the same ``DiarySession`` row. A default NetSchool window
+#: costs its pupil lookup, a possible school-year refresh and every weekly read;
+#: a maximum window costs thirteen units. One hundred and twenty therefore
+#: leaves room for repeated ordinary refreshes while making sustained work from
+#: one bearer finite. The database rows make the ceiling common to concurrent
+#: Vercel invocations as well as the daemon host.
+diary_read_limiter = JoinThrottle(limit=120, window=900.0)
+
 #: Searches one caller may make in a quarter of an hour, **all** of them
 #: counted — a search that finds its school has spent the same upstream request
 #: as one that finds nothing. Twenty is a person trying spellings with room to
@@ -351,6 +477,10 @@ class Throttled(Exception):
         number v1's ``Retry-After`` has always been, and v2's
         ``retry_after_seconds``."""
         return int(self.retry_after) + 1
+
+
+class DiaryReadThrottled(Throttled):
+    """An authenticated diary session has spent its upstream read budget."""
 
 
 #: The caller's two diary buckets, named once so `api/diary.py` and

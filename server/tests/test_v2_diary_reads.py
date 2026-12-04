@@ -22,6 +22,7 @@ import httpx
 import pytest
 from sqlalchemy import select
 
+from app import wording
 from app.config import get_settings
 from app.contract.lessons.v2.diary_pb import (
     AttendanceDirection,
@@ -40,7 +41,7 @@ from app.providers.netschool import regions as ns_regions
 from app.providers.petersburg import client as pbclient
 from app.providers.petersburg import provider as pbprovider
 from app.rpc.diary import NOT_IN_THIS_DIARY
-from app.security import hash_token
+from app.security import diary_read_limiter, hash_token
 from app.services import diary as diary_service
 
 TODAY = date(2026, 9, 14)
@@ -151,7 +152,9 @@ def _asked(fake, path: str) -> int:
     return sum(1 for request in fake.seen if request.url.path == path)
 
 
-async def test_the_pupils_are_v1_s_in_v2_s_shape(v2, v2_tokens, petersburg) -> None:
+async def test_the_pupils_are_v1_s_in_v2_s_shape(
+    v2, v2_tokens, petersburg, monkeypatch
+) -> None:
     token = v2_tokens["diary"]
     answer = await v2.both("DiaryService/ListStudents", token=token)
     v1 = (await v2.http.get("/api/v1/diary/students", headers=_auth(token))).json()
@@ -170,6 +173,21 @@ async def test_the_pupils_are_v1_s_in_v2_s_shape(v2, v2_tokens, petersburg) -> N
         pupil.class_name,
     ] == list(v1[0].values())
     assert answer.headers["cache-control"] == "private, no-store"
+
+    # `both` spent two units and v1 spent the third, all against this one
+    # session row. Lowering the cap to what was already spent makes both
+    # transports refuse before a fourth upstream call.
+    monkeypatch.setattr(diary_read_limiter, "limit", 3)
+    refused = await v2.connect("DiaryService/ListStudents", token=token)
+    v1_refused = await v2.http.get("/api/v1/diary/students", headers=_auth(token))
+    assert (refused.code, refused.reason) == ("RESOURCE_EXHAUSTED", "THROTTLED")
+    assert refused.error == wording.DIARY_READ_THROTTLED_DETAIL
+    assert refused.retry_seconds is not None and refused.retry_seconds >= 1
+    assert (v1_refused.status_code, v1_refused.json()["detail"]) == (
+        429,
+        wording.DIARY_READ_THROTTLED_DETAIL,
+    )
+    assert _asked(petersburg, CHILDREN) == 3
 
 
 async def test_periods_teachers_and_the_turnstile_are_v1_s_in_v2_s_shape(

@@ -550,7 +550,7 @@ class PhoneInvite(Base):
 
 
 class JoinAttempt(Base):
-    """One failed join attempt, recorded so the limit survives a cold start.
+    """One admission unit, recorded so limits survive a cold start.
 
     The limiter used to hold its counters in a process-local dict, which it
     documented as correct because "the deployment is a single uvicorn worker".
@@ -562,9 +562,12 @@ class JoinAttempt(Base):
     against every class at once — so an unthrottled endpoint was the whole of
     the security around somebody's timetable.
 
-    The database is the one thing every invocation shares, so the counter lives
-    here. Rows are pruned whenever the table is read, which keeps it to roughly
-    the failures of one window.
+    The database is the one thing every invocation shares, so counters live
+    here. Besides join, directory and sign-in attempts, authenticated diary
+    reads store one row per possible upstream call. Short-lived diary capacity
+    leases use the same shape and delete their rows on release; a TTL handles a
+    worker that disappears. Rows are pruned whenever a limiter is read, which
+    keeps them to roughly one window.
 
     ``client_key`` is a hash, not an address: this only ever needs to tell two
     clients apart, and storing the addresses themselves would be collecting

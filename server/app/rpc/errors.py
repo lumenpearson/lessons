@@ -41,7 +41,7 @@ from app.providers.diary.errors import (
     UnexpectedResponse,
     UpstreamUnavailable,
 )
-from app.security import Throttled
+from app.security import DiaryReadThrottled, Throttled
 from app.services import access as access_service
 from app.services import clock, join, quota, window
 from app.services import diary as diary_service
@@ -408,10 +408,17 @@ def _substitution_exists(_error: substitutions_service.SubstitutionExists) -> Re
 
 
 def _diary_throttled(error: Throttled) -> Refusal:
-    # Only the diary's two doors raise it (security.DiaryAttempt), and v1's
-    # /session and /login say it in these words.
+    # The diary's two session-creation doors share v1's sign-in words.
     return Refusal(
         ErrorReason.THROTTLED, wording.DIARY_THROTTLED_DETAIL, retry_after_seconds=error.seconds
+    )
+
+
+def _diary_read_throttled(error: DiaryReadThrottled) -> Refusal:
+    return Refusal(
+        ErrorReason.THROTTLED,
+        wording.DIARY_READ_THROTTLED_DETAIL,
+        retry_after_seconds=error.seconds,
     )
 
 
@@ -507,6 +514,7 @@ TABLE: Mapping[type[Exception], Callable[[Any], Refusal]] = {
     substitutions_service.NoBellForLesson: _no_bell_for_lesson,
     substitutions_service.LessonNotOnTimetable: _lesson_not_on_timetable,
     substitutions_service.SubstitutionExists: _substitution_exists,
+    DiaryReadThrottled: _diary_read_throttled,
     Throttled: _diary_throttled,
     diary_service.RegionNotServed: _diary_region_not_served,
     BadCredentials: _diary_credentials_rejected,

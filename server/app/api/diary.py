@@ -22,7 +22,8 @@ it. Every 503 either answers carries ``X-Diary-Unavailable`` — ``disabled``,
 
 from __future__ import annotations
 
-from collections.abc import Callable, Coroutine
+from collections.abc import AsyncIterator, Callable, Coroutine
+from contextlib import asynccontextmanager
 from datetime import date as Date
 from typing import Annotated, Any
 
@@ -232,6 +233,22 @@ async def _guard(awaitable):
         ) from failure
 
 
+@asynccontextmanager
+async def _read_operation(
+    svc: service.DiaryService, units: int
+) -> AsyncIterator[None]:
+    """v1's wording around the shared read admission boundary."""
+    try:
+        async with svc.read_operation(units):
+            yield
+    except Throttled as refusal:
+        raise _throttled(
+            refusal.retry_after, detail=wording.DIARY_READ_THROTTLED_DETAIL
+        ) from None
+    except UpstreamUnavailable as failure:
+        raise _unavailable(failure) from failure
+
+
 # ---------------------------------------------------------------------------
 # Session
 # ---------------------------------------------------------------------------
@@ -261,10 +278,10 @@ async def _admit(session: AsyncSession, request: Request) -> DiaryAttempt:
         raise _throttled(refusal.retry_after) from None
 
 
-def _throttled(retry_after: float) -> HTTPException:
+def _throttled(retry_after: float, *, detail: str = _THROTTLED_DETAIL) -> HTTPException:
     return HTTPException(
         status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-        detail=_THROTTLED_DETAIL,
+        detail=detail,
         headers={"Retry-After": str(int(retry_after) + 1)},
     )
 
@@ -533,7 +550,8 @@ async def logout(
 @router.get("/students", response_model=list[DiaryStudentOut])
 async def students(svc: service.DiaryService = Depends(_service)) -> list[DiaryStudentOut]:
     """Every pupil this account may see. One for most parents."""
-    found = await _guard(svc.students())
+    async with _read_operation(svc, service.STUDENT_LOOKUP_UNITS):
+        found = await _guard(svc.students())
     return [DiaryStudentOut.of(student) for student in found]
 
 
@@ -578,9 +596,10 @@ async def schedule(
     date_to: Date | None = Query(default=None, alias="to"),
     svc: service.DiaryService = Depends(_service),
 ) -> list[DiaryLessonOut]:
-    student, scope = await _child(svc, student_id)
     start, end = _range(date_from, date_to, svc.today())
-    lessons = await _guard(svc.schedule_of(student, scope, start, end))
+    async with _read_operation(svc, svc.window_read_units(start, end)):
+        student, scope = await _child(svc, student_id)
+        lessons = await _guard(svc.schedule_of(student, scope, start, end))
     return [DiaryLessonOut.of(overlaid) for overlaid in lessons]
 
 
@@ -596,9 +615,10 @@ async def homework(
     Upstream it is a field on a lesson; the client should not have to know
     that, so the provider pulls it out and this endpoint exists.
     """
-    student, scope = await _child(svc, student_id)
     start, end = _range(date_from, date_to, svc.today())
-    items = await _guard(svc.homework_of(student, scope, start, end))
+    async with _read_operation(svc, svc.window_read_units(start, end)):
+        student, scope = await _child(svc, student_id)
+        items = await _guard(svc.homework_of(student, scope, start, end))
     return [DiaryHomeworkOut.of(overlaid) for overlaid in items]
 
 
@@ -609,9 +629,10 @@ async def grades(
     date_to: Date | None = Query(default=None, alias="to"),
     svc: service.DiaryService = Depends(_service),
 ) -> list[DiaryMarkOut]:
-    student = await _student(svc, student_id)
     start, end = _range(date_from, date_to, svc.today())
-    marks = await _guard(svc.marks(student.education_id, start, end))
+    async with _read_operation(svc, svc.window_read_units(start, end)):
+        student = await _student(svc, student_id)
+        marks = await _guard(svc.marks(student.education_id, start, end))
     return [DiaryMarkOut.of(mark) for mark in marks]
 
 
@@ -620,8 +641,9 @@ async def periods(
     student_id: int,
     svc: service.DiaryService = Depends(_service),
 ) -> list[DiaryPeriodOut]:
-    student = await _student(svc, student_id)
-    found = await _guard(svc.periods_of(student))
+    async with _read_operation(svc, svc.student_read_units()):
+        student = await _student(svc, student_id)
+        found = await _guard(svc.periods_of(student))
     return [DiaryPeriodOut.of(period) for period in found]
 
 
@@ -632,8 +654,10 @@ async def subjects(
     svc: service.DiaryService = Depends(_service),
 ) -> list[DiarySubjectOut]:
     """Subjects studied in a period; the current one when none is named."""
-    student = await _student(svc, student_id)
-    items = await _guard(svc.subjects_of(student, period_id))
+    followup_calls = 2 if period_id is None else 1
+    async with _read_operation(svc, svc.student_read_units(followup_calls)):
+        student = await _student(svc, student_id)
+        items = await _guard(svc.subjects_of(student, period_id))
     return [DiarySubjectOut.of(item) for item in items]
 
 
@@ -642,8 +666,9 @@ async def teachers(
     student_id: int,
     svc: service.DiaryService = Depends(_service),
 ) -> list[DiaryTeacherOut]:
-    student = await _student(svc, student_id)
-    found = await _guard(svc.teachers(student.education_id))
+    async with _read_operation(svc, svc.student_read_units()):
+        student = await _student(svc, student_id)
+        found = await _guard(svc.teachers(student.education_id))
     return [DiaryTeacherOut.of(teacher) for teacher in found]
 
 
@@ -653,8 +678,9 @@ async def attendance(
     svc: service.DiaryService = Depends(_service),
 ) -> list[DiaryAttendanceOut]:
     """Turnstile records, newest first."""
-    student = await _student(svc, student_id)
-    events = await _guard(svc.attendance(student.education_id))
+    async with _read_operation(svc, svc.student_read_units()):
+        student = await _student(svc, student_id)
+        events = await _guard(svc.attendance(student.education_id))
     return [DiaryAttendanceOut.of(event) for event in events]
 
 
@@ -693,7 +719,8 @@ async def list_overrides(
     """Every correction anybody who sees this child has made for them —
     this account's and, say, the other parent's alike; no row says whose. None
     for a child who can have none (`diary_corrections.listed`)."""
-    _, scope = await _child(svc, student_id)
+    async with _read_operation(svc, service.STUDENT_LOOKUP_UNITS):
+        _, scope = await _child(svc, student_id)
     found = await diary_corrections.listed(session, scope, student_id)
     return [DiaryOverrideOut.of(item) for item in found]
 
@@ -725,7 +752,8 @@ async def put_override(
     The rules and their order are `services/diary_corrections.correct`'s,
     which v2's ``BatchUpdateCorrections`` calls too; this words its facts.
     """
-    _, scope = await _child(svc, student_id)
+    async with _read_operation(svc, service.STUDENT_LOOKUP_UNITS):
+        _, scope = await _child(svc, student_id)
     correction = diary_corrections.Correction(
         payload.target, payload.field, payload.value, payload.original
     )
@@ -769,7 +797,8 @@ async def reset_override(
     the client decide whether to show an error for having got what it wanted.
     It takes the correction off for everyone who sees the child.
     """
-    _, scope = await _child(svc, student_id)
+    async with _read_operation(svc, service.STUDENT_LOOKUP_UNITS):
+        _, scope = await _child(svc, student_id)
     await diary_corrections.reset(session, scope, student_id, [(payload.target, payload.field)])
     await session.commit()
 
@@ -787,6 +816,7 @@ async def reset_all_overrides(
     """Resets every correction for this child, whoever wrote it, for everyone
     who sees the child — and nothing of any other child's. The diary answers
     for itself again."""
-    _, scope = await _child(svc, student_id)
+    async with _read_operation(svc, service.STUDENT_LOOKUP_UNITS):
+        _, scope = await _child(svc, student_id)
     await diary_corrections.clear(session, scope, student_id)
     await session.commit()

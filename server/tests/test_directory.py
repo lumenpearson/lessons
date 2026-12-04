@@ -31,6 +31,7 @@ import pytest
 from httpx import ASGITransport
 from sqlalchemy import func, select, text
 
+from app import security
 from app.api import cron, diary, directory, public
 from app.config import get_settings
 from app.main import app
@@ -545,13 +546,14 @@ def test_every_throttle_on_the_attempts_table_uses_one_window():
     shorter window would cut theirs. So there is one window, and it is here.
 
     Found by reading the source rather than by listing the known limiters, so
-    a fifth cannot arrive without being asked this.
+    another cannot arrive without being asked this.
     """
     built = _throttles_built_in_app()
     live = [
         public.join_limiter,
         diary.diary_login_limiter,
         diary.diary_open_limiter,
+        security.diary_read_limiter,
         directory.directory_limiter,
     ]
     unknown = [limiter for limiter, _ in built if not any(limiter is known for known in live)]

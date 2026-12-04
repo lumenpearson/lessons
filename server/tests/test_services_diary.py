@@ -272,6 +272,10 @@ def test_the_window_is_v1_s_from_the_diary_s_own_today() -> None:
         with pytest.raises(clock.WindowRefused) as refused:
             window(start, end, TODAY)
         assert (refused.value.edge, refused.value.why) == (edge, why)
+    start = date(2026, 9, 1)
+    end = start + timedelta(days=service.WINDOW_MAX_DAYS)
+    assert service.window_read_units("netschool", start, end) == 13
+    assert service.window_read_units("petersburg", start, end) == 2
 
 
 async def test_a_pupil_is_resolved_from_the_session_s_own_diary(session) -> None:
