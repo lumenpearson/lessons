@@ -14,6 +14,8 @@ neighbour — if the answer is not here it is in the code, and there is usually 
 | want to build the APK | [build.md](build.md) |
 | are deploying the server | [deploy.md](deploy.md) |
 | are comparing hosting locations and data flows | [Data residency choices](specs/2026-10-11-data-in-russia-design.md) |
+| operate a deployment subject to 152-FZ | [Operator's guide](operator-152-fz.md) |
+| want the design for peer-assisted snapshots | [Peer snapshot design](specs/2026-11-30-peer-snapshots-design.md) |
 | are writing code | [architecture.md](architecture.md), then [CLAUDE.md](../CLAUDE.md) and [CONTRIBUTING.md](../CONTRIBUTING.md) |
 | are proposing a new kind of test, a new check in CI or a new shape of the build | [engineering.md](engineering.md) |
 | are writing a client for the API | [api.md](api.md) |
