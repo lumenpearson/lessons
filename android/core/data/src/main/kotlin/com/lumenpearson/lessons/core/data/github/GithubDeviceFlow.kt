@@ -122,11 +122,16 @@ internal class GithubDeviceFlow(
      * is never a token on disk without a login beside it. If the profile call
      * fails, the token is dropped and the user goes round again; GitHub
      * remembers the authorisation, so the second pass is one tap.
+     * A Keystore that cannot seal the token has the same outcome: preferences
+     * remain signed out and the sheet offers another attempt.
      */
     private suspend fun complete(token: String): DeviceFlow {
         val account = fetchAccount(token)
-        preferences.write(token, account)
-        return DeviceFlow.SignedIn(account)
+        return if (preferences.write(token, account)) {
+            DeviceFlow.SignedIn(account)
+        } else {
+            DeviceFlow.Failed("token_storage_unavailable")
+        }
     }
 
     private fun requestDeviceCode(): DeviceCodeDto {
