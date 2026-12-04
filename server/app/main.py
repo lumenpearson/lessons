@@ -298,7 +298,15 @@ def main() -> None:
     import uvicorn
 
     settings = get_settings()
-    uvicorn.run("app.main:app", host=settings.host, port=settings.port, reload=False)
+    # A calendar subscription's bearer is in its path, which Uvicorn's
+    # default request line would otherwise retain.
+    uvicorn.run(
+        "app.main:app",
+        host=settings.host,
+        port=settings.port,
+        reload=False,
+        access_log=False,
+    )
 
 
 if __name__ == "__main__":
