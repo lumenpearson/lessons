@@ -20,7 +20,7 @@ Server, from `server/`:
 - **`ruff check app tests scripts migrations`**
 - **`python -m mypy`**
 - **`python -m scripts.check_openapi_v1 --pull-request`** compares the v1 schema with the pinned base in the GitHub pull request event (#638).
-- **`pytest -q -n auto`** — 3926 tests. Six host cases and eleven PostgreSQL lock cases have their own runtime requirements.
+- **`pytest -q -n auto`** — 3933 tests. Six host cases and eleven PostgreSQL lock cases have their own runtime requirements.
 - **`python scripts/check_test_counts.py server --junit work/pytest.xml`**
 - For a narrow run, use `pytest -q tests/test_schedule.py -k parity`. The bare entry point matches CI.
 - `python -m uvicorn app.main:app --reload` runs the local API. `python -m scripts.seed_demo` creates the demo class with code `DEMO24`.
