@@ -58,6 +58,7 @@ from app.db import EXPECTED_REVISION, current_revision, rows_affected
 from app.models import DiarySession, HealthCheck, SchoolClass
 from app.providers.diary.registry import NETSCHOOL, proxy_for, row_for
 from app.providers.petersburg.client import BASE_URL as DIARY_ORIGIN
+from app.upstream_http import bounded_request
 from app.wording import cut, duration
 
 if TYPE_CHECKING:
@@ -82,6 +83,9 @@ DEPLOY_GRACE = timedelta(minutes=15)
 
 #: The proxy's ``HEAD`` and GitHub's read each get this long, and no longer.
 CHECK_TIMEOUT_SECONDS = 5.0
+#: These probes need only logindata/WAF markers and one commit object respectively.
+_REGION_RESPONSE_BYTES = 256 * 1024
+_GITHUB_RESPONSE_BYTES = 1024 * 1024
 #: The alerts' sends together get this long, and no longer.
 SEND_TIMEOUT_SECONDS = 10.0
 #: Counted from the start of the request, as the keep-alive's deadlines are:
@@ -428,8 +432,13 @@ async def check_diary_region(
     try:
         headers = {"user-agent": USER_AGENT, **HEADERS}
         async with _route_client(proxy, timeout) as client:
-            response = await asyncio.wait_for(
-                client.get(f"{region.origin}{PROBE}", headers=headers), timeout
+            response = await bounded_request(
+                client,
+                "GET",
+                f"{region.origin}{PROBE}",
+                headers=headers,
+                max_bytes=_REGION_RESPONSE_BYTES,
+                deadline=timeout,
             )
     except (httpx.TimeoutException, TimeoutError) as failure:
         return Result(
@@ -502,7 +511,14 @@ async def _read_main(repository: str, token: str, timeout: float) -> _MainHead:
         # nowhere else.
         headers["authorization"] = f"Bearer {token}"
     async with _github_client(timeout) as client:
-        response = await client.get(f"/repos/{repository}/commits/HEAD", headers=headers)
+        response = await bounded_request(
+            client,
+            "GET",
+            f"/repos/{repository}/commits/HEAD",
+            headers=headers,
+            max_bytes=_GITHUB_RESPONSE_BYTES,
+            deadline=timeout,
+        )
     if response.status_code == 304 and known is not None:
         return known
     if response.status_code != 200:

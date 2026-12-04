@@ -37,6 +37,7 @@ from app.providers.petersburg.exceptions import (
     UnexpectedResponse,
     UpstreamUnavailable,
 )
+from app.upstream_http import bounded_request
 
 log = logging.getLogger(__name__)
 
@@ -77,6 +78,9 @@ MARKS_LIMIT = "1000"
 
 _TIMEOUT = httpx.Timeout(connect=5.0, read=20.0, write=10.0, pool=5.0)
 _LIMITS = httpx.Limits(max_connections=10, max_keepalive_connections=5)
+#: The Android client enforces the same ceiling at this trust boundary.
+_MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+_REQUEST_DEADLINE_SECONDS = 30.0
 
 _client: httpx.AsyncClient | None = None
 _client_lock = asyncio.Lock()
@@ -373,8 +377,16 @@ class PetersburgClient:
         if self.token:
             headers["cookie"] = f"{SESSION_COOKIE}={self.token}"
         try:
-            response = await client.request(method, path, headers=headers, **kwargs)
-        except httpx.TimeoutException as failure:
+            response = await bounded_request(
+                client,
+                method,
+                path,
+                headers=headers,
+                max_bytes=_MAX_RESPONSE_BYTES,
+                deadline=_REQUEST_DEADLINE_SECONDS,
+                **kwargs,
+            )
+        except (httpx.TimeoutException, TimeoutError) as failure:
             raise UpstreamUnavailable("Дневник не ответил вовремя") from failure
         except httpx.HTTPError as failure:
             log.warning("petersburg %s %s failed: %s", method, path, failure)
