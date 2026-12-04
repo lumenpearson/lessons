@@ -1,5 +1,6 @@
-"""Phone claims share their caller transaction and refuse deleted parents."""
+"""Phone claims are atomic, share caller transactions and retain parents."""
 
+import asyncio
 from types import SimpleNamespace
 
 import pytest
@@ -73,6 +74,66 @@ async def test_link_service_leaves_commit_to_its_auditing_caller(session, school
     async with SessionLocal() as fresh:
         device = await fresh.get(DeviceToken, device_id)
         assert device.telegram_id is None and device.link_code == "ABC123"
+
+
+@pytest.mark.parametrize("caller", ["command", "deep_link"])
+async def test_two_bot_claims_in_flight_bind_the_phone_once(
+    session, school_class, monkeypatch, FakeMessage, FakeState, caller
+):
+    """Both callers may read one live code, but only the first may consume it."""
+    from app.bot.handlers.manage import requests
+    from app.bot.handlers.start import menu
+
+    device_id = await seed(session, school_class)
+
+    async def claim(message, claim_session):
+        if caller == "command":
+            await requests.cmd_link(
+                message,
+                SimpleNamespace(args="ABC123"),
+                claim_session,
+                school_class,
+                Role.ADMIN,
+            )
+        else:
+            await menu.cmd_start_link(
+                message,
+                SimpleNamespace(args="link_ABC123"),
+                FakeState(),
+                claim_session,
+            )
+
+    async with SessionLocal() as overlapping:
+        code_read = asyncio.Event()
+        winner_committed = asyncio.Event()
+        real_scalar = overlapping.scalar
+
+        async def read_then_hold(*args, **kwargs):
+            row = await real_scalar(*args, **kwargs)
+            if isinstance(row, DeviceToken) and not code_read.is_set():
+                code_read.set()
+                await winner_committed.wait()
+            return row
+
+        monkeypatch.setattr(overlapping, "scalar", read_then_hold)
+        loser = FakeMessage(user_id=43)
+        losing_claim = asyncio.create_task(claim(loser, overlapping))
+        await code_read.wait()
+        winner = FakeMessage(user_id=42)
+        try:
+            await claim(winner, session)
+        finally:
+            winner_committed.set()
+        await losing_claim
+
+    assert "привязано" in winner.last
+    assert "Код не подошёл" in loser.last
+    async with SessionLocal() as fresh:
+        device = await fresh.get(DeviceToken, device_id)
+        assert device.telegram_id == 42 and device.link_code is None
+        assert await fresh.scalar(select(func.count()).select_from(AuditEntry)) == (
+            1 if caller == "command" else 0
+        )
 
 
 async def test_deep_link_handles_parent_deleted_after_code_lookup(

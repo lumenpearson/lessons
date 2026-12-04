@@ -14,9 +14,11 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from sqlalchemy import select
+from sqlalchemy import update as sa_update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.db import rows_affected
 from app.models import DeviceToken, Role, SchoolClass
 from app.security import new_join_code
 from app.services import gone
@@ -96,6 +98,10 @@ async def link_device(session: AsyncSession, code: str, telegram_id: int) -> Dev
     three on purpose, so the reply cannot be used to tell whether a code was
     ever real. The caller owns commit, including any audit line, and commits
     before telling Telegram that the phone was linked.
+
+    The lookup identifies the parent that must be retained; it does not spend
+    the code. One conditional ``UPDATE`` rechecks every live-code predicate,
+    so concurrent claims can both read the row but only one can bind it.
     """
     # Codes are minted upper-case from an alphabet without ambiguous glyphs,
     # so upper-casing the input is the whole of "case-insensitive" and the
@@ -115,11 +121,26 @@ async def link_device(session: AsyncSession, code: str, telegram_id: int) -> Dev
         return None
 
     await gone.lock_parent(session, SchoolClass, device.class_id)
-    device.telegram_id = telegram_id
-    device.linked_at = _utcnow()
-    # Cleared, not kept: a code that stays on a linked row could be typed
-    # again by somebody else and silently re-home the phone.
-    device.link_code = None
+    claimed = await session.execute(
+        sa_update(DeviceToken)
+        .where(
+            DeviceToken.id == device.id,
+            DeviceToken.link_code == normalised,
+            DeviceToken.revoked.is_(False),
+            DeviceToken.telegram_id.is_(None),
+        )
+        .values(
+            telegram_id=telegram_id,
+            linked_at=_utcnow(),
+            # Cleared, not kept: a code that stays on a linked row could be
+            # typed again by somebody else and silently re-home the phone.
+            link_code=None,
+        )
+        .execution_options(synchronize_session=False)
+    )
+    if rows_affected(claimed) != 1:
+        return None
+    await session.refresh(device)
     return device
 
 

@@ -112,7 +112,7 @@ Contract and console:
 - Class administration retains its parent before writes. Diary cleanup, phone-code minting and calendar rotation leave commit to the caller's complete transaction (`test_access_member_parent_races.py`, `test_class_settings_parent_races.py`, #702/#703).
 - Device join retains Class before consuming an invite or inserting a token. Losing the class after a valid code does not count as a guess (`test_join_parent_races.py`, #705).
 - Timetable writes retain Class before Bell. Bot lesson input rolls back the service write and audit together (`test_editor_parent_races.py`, #707).
-- Phone linking retains Class, and both bot callers commit the claim and its audit before sending success (`test_phone_link_parent_races.py`, #708).
+- Phone linking consumes each code atomically while retaining Class, and both bot callers commit before sending success (`test_phone_link_parent_races.py`, #708).
 - Task writes retain Class before linked Homework. Removing Homework leaves the task with a null link (`test_task_homework_parent_races.py`, #710).
 - New tasks retain Class before inserting. Bot task add guards both the service call and the commit (`test_task_parent_races.py`, #699).
 - Access requests retain Class before submission or locking the pending row, including bot writes and commits (`test_access_request_parent_races.py`, `test_access_request_submission_parent.py`, #697/#700).
