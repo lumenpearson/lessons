@@ -3,6 +3,7 @@ package com.lumenpearson.lessons.core.data.diary
 import com.lumenpearson.lessons.core.data.network.v2.CallObservation
 import com.lumenpearson.lessons.core.data.network.RequestCredentials
 import com.lumenpearson.lessons.core.data.network.v2.DiaryRemote
+import com.lumenpearson.lessons.core.data.network.v2.ServerAnswer
 import com.lumenpearson.lessons.core.data.network.dto.DiaryHomeworkDto
 import com.lumenpearson.lessons.core.data.network.dto.DiaryLessonDto
 import com.lumenpearson.lessons.core.data.network.dto.DiaryMarkDto
@@ -242,7 +243,8 @@ internal class ScriptedDiaryApi(
         answer("periods $studentId", observation) { periods.map { it.toDomain() } }
 
     override suspend fun capabilities(): DiaryCapabilities = error("not used by the import")
-    override suspend fun registerSession(handover: DiaryHandover): DiaryRegistration = error("not used by the import")
+    override suspend fun registerSession(handover: DiaryHandover): ServerAnswer<DiaryRegistration> =
+        error("not used by the import")
 
     override suspend fun logout() {
         calls += "logout"

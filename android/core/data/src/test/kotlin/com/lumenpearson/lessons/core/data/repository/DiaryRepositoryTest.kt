@@ -3,6 +3,7 @@ package com.lumenpearson.lessons.core.data.repository
 import com.lumenpearson.lessons.core.data.network.v2.CallObservation
 import com.lumenpearson.lessons.core.data.network.RequestCredentials
 import com.lumenpearson.lessons.core.data.network.v2.DiaryRemote
+import com.lumenpearson.lessons.core.data.network.v2.ServerAnswer
 import com.lumenpearson.lessons.core.data.network.dto.DiaryLessonDto
 import com.lumenpearson.lessons.core.data.network.dto.DiaryOverrideDto
 import com.lumenpearson.lessons.core.data.network.dto.DiaryOverrideRequestDto
@@ -484,7 +485,7 @@ class DiaryRepositoryTest {
 
         override suspend fun capabilities() = DiaryCapabilities(true, emptyMap())
 
-        override suspend fun registerSession(handover: DiaryHandover): DiaryRegistration =
+        override suspend fun registerSession(handover: DiaryHandover): ServerAnswer<DiaryRegistration> =
             throw AssertionError("the repository registers nothing itself; DiarySignIn does")
 
         override suspend fun logout() {

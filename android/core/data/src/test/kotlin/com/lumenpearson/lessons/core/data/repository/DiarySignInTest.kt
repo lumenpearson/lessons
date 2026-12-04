@@ -3,6 +3,7 @@ package com.lumenpearson.lessons.core.data.repository
 import com.connectrpc.Code
 import com.lumenpearson.lessons.core.data.network.v2.CallObservation
 import com.lumenpearson.lessons.core.data.network.v2.RemoteError
+import com.lumenpearson.lessons.core.data.network.v2.ServerAnswer
 import com.lumenpearson.lessons.core.data.network.RequestCredentials
 import com.lumenpearson.lessons.core.data.network.v2.DiaryRemote
 import com.lumenpearson.lessons.core.data.network.v2.dto.CreateDiarySessionRequestDto
@@ -553,10 +554,10 @@ class DiarySignInTest {
             return capabilities.invoke()
         }
 
-        override suspend fun registerSession(body: DiaryHandover): DiaryRegistration {
+        override suspend fun registerSession(body: DiaryHandover): ServerAnswer<DiaryRegistration> {
             val answer = register(body)
             registered += body
-            return answer
+            return ServerAnswer(answer, "https://school.example/")
         }
 
         override suspend fun logout() = fail()

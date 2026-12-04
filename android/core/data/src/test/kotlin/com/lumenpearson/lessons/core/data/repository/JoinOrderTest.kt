@@ -7,12 +7,14 @@ import com.lumenpearson.lessons.core.data.network.RestServerStatusRemote
 import com.lumenpearson.lessons.core.data.network.LessonsApi
 import com.lumenpearson.lessons.core.data.network.dto.JoinRequestDto
 import com.lumenpearson.lessons.core.data.network.v2.JoinRemote
+import com.lumenpearson.lessons.core.data.network.v2.ServerAnswer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -27,7 +29,7 @@ class JoinOrderTest {
             assertEquals("DEMO24", code)
             assertEquals("Phone", name)
             seen += "remote"
-            Session(7, "New", "School", "new-token")
+            ServerAnswer(Session(7, "New", "School", "new-token"), preferences.currentSettings().baseUrl)
         }
         val cache = object : TimetableCache {
             override suspend fun forgetClass(classId: Long) {
@@ -67,6 +69,22 @@ class JoinOrderTest {
 
         assertSame(cancelled, runCatching { repository.join("demo24", null) }.exceptionOrNull())
         assertEquals(listOf(old), preferences.currentSessions())
+
+        val issuingServer = preferences.currentSettings().baseUrl
+        val delayed = SessionRepositoryImpl(
+            preferences, RestServerStatusRemote(NoCallsApi::warmup), cache,
+            joinRemote = JoinRemote { _, _ ->
+                preferences.updateSettings { it.copy(baseUrl = "https://successor.invalid/") }
+                ServerAnswer(Session(9, "New", null, "new-token"), issuingServer)
+            },
+            ioDispatcher = UnconfinedTestDispatcher(), onActiveClassChanged = { error("No callback") },
+        )
+        assertTrue(delayed.join("demo24", null).isFailure)
+        assertEquals(
+            "a token minted by the previous server is not stored under its successor",
+            listOf(old),
+            preferences.currentSessions(),
+        )
     }
 
     private object NoCallsApi : LessonsApi {

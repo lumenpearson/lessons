@@ -118,6 +118,14 @@ internal class ModeAnnouncingDiaryStore(
         announce()
     }
 
+    override suspend fun writeDiarySession(value: DiarySession, issuingServer: String): Boolean {
+        val stored = delegate.writeDiarySession(value, issuingServer)
+        if (stored) announce()
+        return stored
+    }
+
+    override suspend fun usesDiaryServer(address: String): Boolean = delegate.usesDiaryServer(address)
+
     override suspend fun forgetDiary() {
         delegate.forgetDiary()
         announce()

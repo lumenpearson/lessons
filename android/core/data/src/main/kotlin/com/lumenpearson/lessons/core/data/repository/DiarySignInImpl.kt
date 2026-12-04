@@ -144,7 +144,7 @@ internal class DiarySignInImpl(
                     DiarySignInProblem.Unexpected("the diary session was already used"),
                 )
             }
-            val response = try {
+            val issued = try {
                 if (Duration.between(upstream.openedAt, clock.instant()) > maxAge(upstream)) {
                     throw DiarySignInProblem.SessionAgedOut
                 }
@@ -162,16 +162,23 @@ internal class DiarySignInImpl(
             // From here the session is the server's: nothing on the phone may
             // end it or send it again, whatever happens to the write below.
             upstream.spent = true
+            val response = issued.value
             val session = response.session
             try {
-                store.withDiaryIdentity {
+                val stored = store.withDiaryIdentity {
+                    if (!usesDiaryServer(issued.serverAddress)) return@withDiaryIdentity false
                     val previous = currentDiaryTarget()
                     if (previous == null || previous.accountKey() != session.target.accountKey()) {
                         // Cache writers take this gate before their own lock, so an old read cannot fill the gap.
                         forgetLocal()
                         selectStudent(null)
                     }
-                    writeDiarySession(session)
+                    writeDiarySession(session, issued.serverAddress)
+                }
+                if (!stored) {
+                    return@withContext Result.failure(
+                        DiarySignInProblem.Unexpected("the server changed while the session was registered"),
+                    )
                 }
             } catch (cancellation: CancellationException) {
                 throw cancellation

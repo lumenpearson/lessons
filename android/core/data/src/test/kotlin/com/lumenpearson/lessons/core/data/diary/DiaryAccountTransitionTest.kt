@@ -6,6 +6,7 @@ import com.lumenpearson.lessons.core.data.datastore.LessonsPreferences
 import com.lumenpearson.lessons.core.data.datastore.MemoryStore
 import com.lumenpearson.lessons.core.data.datastore.testVault
 import com.lumenpearson.lessons.core.data.network.v2.DiaryRemote
+import com.lumenpearson.lessons.core.data.network.v2.ServerAnswer
 import com.lumenpearson.lessons.core.data.repository.DiaryHandover
 import com.lumenpearson.lessons.core.data.repository.DiaryRegistration
 import com.lumenpearson.lessons.core.data.repository.DiaryRepositoryImpl
@@ -39,6 +40,7 @@ class DiaryAccountTransitionTest {
     @Test
     fun `an old bearer read begun after clear cannot populate the replacement account cache`() {
         replacementWitness(answerBeforeStore = false)
+        changedServerRefusesDelayedRegistration()
     }
 
     @Test
@@ -66,7 +68,10 @@ class DiaryAccountTransitionTest {
         }
         val acceptedRemote = object : DiaryRemote by fixture.api {
             override suspend fun registerSession(handover: DiaryHandover) =
-                DiaryRegistration(fixture.successor, listOf(student(2, "Next").toDomain()))
+                ServerAnswer(
+                    DiaryRegistration(fixture.successor, listOf(student(2, "Next").toDomain())),
+                    fixture.preferences.currentSettings().baseUrl,
+                )
         }
         val signIn = DiarySignInImpl(
             acceptedRemote, fixture.preferences, { FakeUpstreamDirectory(null) },
@@ -103,6 +108,36 @@ class DiaryAccountTransitionTest {
             allowStore.complete(Unit)
             allowAnswer.complete(Unit)
         }
+    }
+
+    private fun changedServerRefusesDelayedRegistration() = runTest {
+        val fixture = Fixture(UnconfinedTestDispatcher(testScheduler))
+        fixture.seed(populate = true)
+        val rows = fixture.dao.rowCount
+        val issuingServer = fixture.preferences.currentSettings().baseUrl
+        val remote = object : DiaryRemote by fixture.api {
+            override suspend fun registerSession(handover: DiaryHandover): ServerAnswer<DiaryRegistration> {
+                fixture.preferences.updateSettings { it.copy(baseUrl = "https://successor.invalid/") }
+                return ServerAnswer(DiaryRegistration(fixture.successor, emptyList()), issuingServer)
+            }
+        }
+        val signIn = DiarySignInImpl(
+            remote, fixture.preferences, { FakeUpstreamDirectory(null) },
+            { error("The synthetic session needs no upstream network call") },
+            forgetLocal = fixture.cache::clear, clock = fixture.clock, ioDispatcher = fixture.dispatcher,
+        )
+        val upstream = UpstreamSession.Petersburg(
+            fixture.successor.target, PETERSBURG_JWT, fixture.clock.instant(),
+        )
+
+        assertTrue(signIn.register(upstream).isFailure)
+        assertEquals(fixture.original, fixture.preferences.currentDiarySession())
+        assertNull(fixture.preferences.credentials.current().diaryToken)
+        assertEquals(
+            "a rejected delayed registration leaves the previous account cache intact",
+            rows,
+            fixture.dao.rowCount,
+        )
     }
 
     @Test

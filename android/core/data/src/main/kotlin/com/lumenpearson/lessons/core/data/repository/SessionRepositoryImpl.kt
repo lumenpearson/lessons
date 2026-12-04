@@ -4,6 +4,7 @@ import com.lumenpearson.lessons.core.data.datastore.LessonsPreferences
 import com.lumenpearson.lessons.core.data.network.ServerStatusRemote
 import com.lumenpearson.lessons.core.data.network.RequestCredentials
 import com.lumenpearson.lessons.core.data.network.v2.JoinRemote
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -90,17 +91,20 @@ internal class SessionRepositoryImpl(
                 // The server upper-cases and trims join codes too; doing it here
                 // as well means a pupil typing "abc123" is never told the code
                 // is wrong.
-                val joined = joinRemote.create(
+                val issued = joinRemote.create(
                     code = code.trim().uppercase(),
                     deviceName = deviceName?.trim()?.ifBlank { null },
                 )
+                val joined = issued.value
                 // Before the membership is stored, so the new token can never
                 // show rows that predate it. Only this class's rows: the other
                 // classes on the phone have nothing to do with this join.
-                preferences.membershipChanges.withLock {
+                val stored = preferences.membershipChanges.withLock {
+                    if (!preferences.usesServer(issued.serverAddress)) return@withLock false
                     cache.forgetClass(joined.classId)
-                    preferences.addSession(joined)
+                    preferences.addSession(joined, issued.serverAddress)
                 }
+                if (!stored) throw IOException("The server changed while the join was completing")
                 onActiveClassChanged()
                 Result.success(joined)
             } catch (cancellation: CancellationException) {

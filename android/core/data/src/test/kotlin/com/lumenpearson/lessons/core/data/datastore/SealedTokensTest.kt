@@ -108,7 +108,7 @@ class SealedTokensTest {
     // -- an install from before sealing ----------------------------------------
 
     @Test
-    fun `a bearer written before sealing is sealed on the first read, and only once`() = runBlocking {
+    fun `bearers written before origin binding require fresh authentication`() = runBlocking {
         val keys = MemoryKeys()
         val vault = testVault(keys)
         val before = mutablePreferencesOf(
@@ -117,22 +117,33 @@ class SealedTokensTest {
             DiaryKeys.LOGIN to "parent@example.com",
         )
         val sealing = TokenSealing(vault)
+        val origins = CredentialOriginMigration()
 
-        assertTrue(sealing.shouldMigrate(before))
-        val after = sealing.migrate(before)
+        assertTrue(origins.shouldMigrate(before))
+        val disabled = origins.migrate(before)
+        val after = sealing.migrate(disabled)
 
         assertFalse("token-7" in after.asMap().values.joinToString())
         assertFalse("diary-1" in after.asMap().values.joinToString())
-        assertFalse("nothing is left to seal, so the next start does nothing", sealing.shouldMigrate(after))
+        assertFalse("disabled legacy bearers never reach sealing or a request", sealing.shouldMigrate(after))
+        assertFalse("nothing unbound remains for the next start", origins.shouldMigrate(after))
         assertEquals("sealing twice changes nothing", after, sealing.migrate(after))
+        assertNull(after[MembershipKeys.SESSIONS])
+        assertNull(after[DiaryKeys.TOKEN])
 
         val read = LessonsPreferences(MemoryStore(after), testVault(keys))
-        assertEquals("token-7", read.currentSession()?.token)
-        assertEquals("diary-1", read.currentDiarySession()?.token)
+        assertNull(read.currentSession())
+        assertNull(read.currentDiarySession())
+        assertEquals(DiaryTarget.petersburg("parent@example.com"), read.currentDiaryTarget())
+
+        read.addSession(session(7, "token-7-new"))
+        read.writeDiarySession(DiarySession(login = "parent@example.com", token = "diary-2"))
+        assertEquals("token-7-new", read.credentials.current().classToken)
+        assertEquals("diary-2", read.credentials.current().diaryToken)
     }
 
     @Test
-    fun `an install from before the list has its one token sealed where it stands`() = runBlocking {
+    fun `an install from before the list also loses its unbound credential`() = runBlocking {
         val keys = MemoryKeys()
         val before = mutablePreferencesOf(
             MembershipKeys.TOKEN to "old-token",
@@ -140,11 +151,14 @@ class SealedTokensTest {
             MembershipKeys.CLASS_NAME to "7А",
         )
 
-        val after = TokenSealing(testVault(keys)).migrate(before)
+        val sealedAlone = TokenSealing(testVault(keys)).migrate(before)
+        assertTrue(sealedAlone[MembershipKeys.TOKEN]!!.startsWith(TokenVault.SEALED_PREFIX))
+        assertNull("token sealing alone never rewrites a storage format", sealedAlone[MembershipKeys.SESSIONS])
 
-        assertTrue(after[MembershipKeys.TOKEN]!!.startsWith(TokenVault.SEALED_PREFIX))
-        assertNull("writing the list is a join's business, not the migration's", after[MembershipKeys.SESSIONS])
-        assertEquals("old-token", LessonsPreferences(MemoryStore(after), testVault(keys)).currentSession()?.token)
+        val after = CredentialOriginMigration().migrate(before)
+        assertNull(after[MembershipKeys.TOKEN])
+        assertNull(after[MembershipKeys.SESSIONS])
+        assertNull(LessonsPreferences(MemoryStore(after), testVault(keys)).currentSession())
     }
 
     @Test

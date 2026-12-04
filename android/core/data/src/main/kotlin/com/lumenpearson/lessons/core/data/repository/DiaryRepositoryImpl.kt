@@ -2,6 +2,7 @@ package com.lumenpearson.lessons.core.data.repository
 
 import com.lumenpearson.lessons.core.data.diary.DiaryCacheWriter
 import com.lumenpearson.lessons.core.data.network.RequestCredentials
+import com.lumenpearson.lessons.core.data.network.serverIdentity
 import com.lumenpearson.lessons.core.data.network.v2.CallObservation
 import com.lumenpearson.lessons.core.data.network.v2.DiaryRemote
 import java.time.LocalDate
@@ -35,6 +36,20 @@ internal interface DiarySessionStore {
 
     /** Our bearer, the login and the target, written together. */
     suspend fun writeDiarySession(value: DiarySession)
+
+    /** Writes only when [issuingServer] is still the configured server. */
+    suspend fun writeDiarySession(value: DiarySession, issuingServer: String): Boolean {
+        writeDiarySession(value)
+        return true
+    }
+
+    /** Checked while [withDiaryIdentity] holds the identity transition gate. */
+    suspend fun usesDiaryServer(address: String): Boolean {
+        val current = currentDiaryRequest().baseUrl
+        if (current.isBlank()) return true
+        val issuer = serverIdentity(address) ?: return false
+        return serverIdentity(current) == issuer
+    }
 
     /** The bearer only; the target and the login stay. */
     suspend fun clearDiaryToken()
