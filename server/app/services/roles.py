@@ -39,6 +39,18 @@ def is_env_owner(telegram_id: int) -> bool:
     return telegram_id in get_settings().owner_id_list
 
 
+def effective_membership_role(telegram_id: int, stored: Role | None) -> Role | None:
+    """Resolve configuration-only OWNER without trusting legacy database rows."""
+    if is_env_owner(telegram_id):
+        return Role.OWNER
+    if stored is Role.OWNER:
+        # Older class creation persisted OWNER. Keeping class administration
+        # avoids orphaning the class, but environment removal must revoke the
+        # two owner-only powers immediately.
+        return Role.ADMIN
+    return stored
+
+
 async def get_membership(
     session: AsyncSession, telegram_id: int, class_id: int
 ) -> BotUser | None:
@@ -52,7 +64,7 @@ async def get_role(session: AsyncSession, telegram_id: int, class_id: int) -> Ro
     if is_env_owner(telegram_id):
         return Role.OWNER
     membership = await get_membership(session, telegram_id, class_id)
-    return membership.role if membership else None
+    return effective_membership_role(telegram_id, membership.role if membership else None)
 
 
 async def require_role(
@@ -183,7 +195,9 @@ async def claim_phone_invites(
         # is returned here, and an admin was told «роль: Наблюдатель» and given
         # an observer's keyboard, with «🧩 Расписание», «👥 Доступ» and
         # «⚙️ Класс» simply absent.
-        granted.append((school_class, membership.role))
+        effective_role = effective_membership_role(telegram_id, membership.role)
+        assert effective_role is not None
+        granted.append((school_class, effective_role))
 
     await session.commit()
     return granted

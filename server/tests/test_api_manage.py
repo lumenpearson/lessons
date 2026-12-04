@@ -226,6 +226,23 @@ async def test_deleting_the_class_refuses_an_admin(client, session, school_class
     assert await session.get(SchoolClass, school_class.id) is not None
 
 
+async def test_a_legacy_owner_row_cannot_delete_after_environment_revocation(
+    client, session, school_class
+):
+    former_owner = 6005  # deliberately absent from OWNER_IDS
+    token = await _linked_token(client, session, school_class, former_owner, Role.OWNER)
+
+    me = (await client.get("/api/v1/me", headers=_auth(token))).json()
+    response = await client.request(
+        "DELETE", "/api/v1/manage/class", json={"confirm_name": "9А"}, headers=_auth(token)
+    )
+
+    assert me["role"] == "admin" and me["can_edit"] is True
+    assert response.status_code == 403
+    assert response.json()["detail"] == "owner role required"
+    assert await session.get(SchoolClass, school_class.id) is not None
+
+
 async def test_an_account_with_no_role_is_refused(client, session, school_class):
     token = await _linked_token(client, session, school_class, 6099, None)
     response = await client.get("/api/v1/manage/stats", headers=_auth(token))

@@ -1325,9 +1325,9 @@ async def test_the_access_list_names_each_member_by_the_best_name_it_has(
     session.add_all(
         [
             BotUser(
-                telegram_id=1,
+                telegram_id=1000,
                 class_id=school_class.id,
-                role=Role.OWNER,
+                role=Role.ADMIN,
                 full_name="Иванова <И.И.>",
                 username="ivanova",
             ),

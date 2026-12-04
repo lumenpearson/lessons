@@ -304,7 +304,10 @@ async def create_class_timezone(
         BotUser(
             telegram_id=callback.from_user.id,
             class_id=school_class.id,
-            role=Role.OWNER,
+            # OWNER is resolved from the current environment on every request.
+            # ADMIN keeps the creator's class membership if that grant is
+            # later removed without turning the database into an owner source.
+            role=Role.ADMIN,
             username=callback.from_user.username,
             full_name=callback.from_user.full_name,
         )

@@ -71,6 +71,30 @@ async def test_env_owner_outranks_a_stored_membership(session, school_class):
     assert await get_role(session, OWNER_TELEGRAM_ID, school_class.id) is Role.OWNER
 
 
+async def test_a_legacy_owner_row_without_environment_authority_is_only_admin(
+    session, school_class
+):
+    session.add(BotUser(telegram_id=2000, class_id=school_class.id, role=Role.OWNER))
+    await session.commit()
+
+    assert not is_env_owner(2000)
+    assert await get_role(session, 2000, school_class.id) is Role.ADMIN
+
+
+async def test_claiming_an_invite_does_not_resurrect_a_legacy_owner_row(
+    session, school_class
+):
+    session.add(BotUser(telegram_id=2000, class_id=school_class.id, role=Role.OWNER))
+    session.add(
+        PhoneInvite(class_id=school_class.id, phone="79001234567", role=Role.VIEWER)
+    )
+    await session.commit()
+
+    granted = await claim_phone_invites(session, 2000, "+79001234567", None, None)
+
+    assert [(cls.id, role) for cls, role in granted] == [(school_class.id, Role.ADMIN)]
+
+
 async def test_sharing_a_contact_claims_a_matching_invite(session, school_class):
     session.add(
         PhoneInvite(

@@ -27,6 +27,7 @@ from app.main import app
 from app.models import (
     BellPeriod,
     BellSchedule,
+    BotUser,
     DeviceInvite,
     DeviceToken,
     Role,
@@ -574,6 +575,8 @@ async def test_the_owner_can_still_create_a_class(session):
     assert created is not None
     assert created.timezone == "Asia/Omsk"
     assert (created.grade, created.letter) == (9, "Б")
+    membership = await session.scalar(select(BotUser).where(BotUser.class_id == created.id))
+    assert membership is not None and membership.role is Role.ADMIN
     assert not callback.alerted
 
 
