@@ -377,6 +377,83 @@ async def test_a_login_that_is_not_a_login_is_rejected_by_the_schema(client, log
     assert response.status_code == 422
 
 
+async def test_every_v1_diary_route_is_private_and_never_stored(client):
+    # Explicit templates make a new route a reviewed addition to this security
+    # inventory; concrete paths exercise the shared boundary for every verb.
+    requests = (
+        ("POST", "/api/v1/diary/login", "/api/v1/diary/login"),
+        ("GET", "/api/v1/diary/capabilities", "/api/v1/diary/capabilities"),
+        ("POST", "/api/v1/diary/session", "/api/v1/diary/session"),
+        ("POST", "/api/v1/diary/logout", "/api/v1/diary/logout"),
+        ("GET", "/api/v1/diary/students", "/api/v1/diary/students"),
+        (
+            "GET",
+            "/api/v1/diary/students/{student_id}/schedule",
+            "/api/v1/diary/students/1/schedule",
+        ),
+        (
+            "GET",
+            "/api/v1/diary/students/{student_id}/homework",
+            "/api/v1/diary/students/1/homework",
+        ),
+        (
+            "GET",
+            "/api/v1/diary/students/{student_id}/grades",
+            "/api/v1/diary/students/1/grades",
+        ),
+        (
+            "GET",
+            "/api/v1/diary/students/{student_id}/periods",
+            "/api/v1/diary/students/1/periods",
+        ),
+        (
+            "GET",
+            "/api/v1/diary/students/{student_id}/subjects",
+            "/api/v1/diary/students/1/subjects",
+        ),
+        (
+            "GET",
+            "/api/v1/diary/students/{student_id}/teachers",
+            "/api/v1/diary/students/1/teachers",
+        ),
+        (
+            "GET",
+            "/api/v1/diary/students/{student_id}/attendance",
+            "/api/v1/diary/students/1/attendance",
+        ),
+        (
+            "GET",
+            "/api/v1/diary/students/{student_id}/overrides",
+            "/api/v1/diary/students/1/overrides",
+        ),
+        (
+            "PUT",
+            "/api/v1/diary/students/{student_id}/overrides",
+            "/api/v1/diary/students/1/overrides",
+        ),
+        (
+            "POST",
+            "/api/v1/diary/students/{student_id}/overrides/reset",
+            "/api/v1/diary/students/1/overrides/reset",
+        ),
+        (
+            "DELETE",
+            "/api/v1/diary/students/{student_id}/overrides/all",
+            "/api/v1/diary/students/1/overrides/all",
+        ),
+    )
+    declared = {
+        (method, route.path)
+        for route in diary_api.router.routes
+        for method in route.methods or ()
+    }
+    assert declared == {(method, template) for method, template, _ in requests}
+
+    for method, _, path in requests:
+        response = await client.request(method, path)
+        assert response.headers["cache-control"] == "private, no-store", (method, path)
+
+
 async def test_every_endpoint_needs_a_bearer(client):
     for path in (
         "/api/v1/diary/students",

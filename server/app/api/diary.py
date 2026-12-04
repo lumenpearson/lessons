@@ -31,6 +31,8 @@ from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query, Requ
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import Response
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.datastructures import MutableHeaders
+from starlette.types import Message, Receive, Scope, Send
 
 from app import wording
 from app.api.deps import request_bucket
@@ -79,7 +81,28 @@ from app.services import clock, diary_corrections
 from app.services import diary as service
 from app.services import diary_overrides as overrides
 
-router = APIRouter(route_class=DishkaAnnotatedRoute, prefix="/api/v1/diary", tags=["diary"])
+_NO_STORE = "private, no-store"
+
+
+class _NoStoreRoute(DishkaAnnotatedRoute):
+    """Keep every diary answer out of HTTP caches, including error answers.
+
+    FastAPI builds authentication and validation errors outside the endpoint,
+    so setting a header on an injected ``Response`` would cover successes only.
+    The ASGI response boundary preserves every status, body and other header
+    while applying the diary's cache policy to all of them.
+    """
+
+    async def handle(self, scope: Scope, receive: Receive, send: Send) -> None:
+        async def send_no_store(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                MutableHeaders(scope=message)["Cache-Control"] = _NO_STORE
+            await send(message)
+
+        await super().handle(scope, receive, send_no_store)
+
+
+router = APIRouter(route_class=_NoStoreRoute, prefix="/api/v1/diary", tags=["diary"])
 
 #: How wide a window one request may ask for, and how wide it is when no end
 #: is named: `services/diary`'s, which v2's reads answer too.
@@ -372,7 +395,7 @@ async def login(
 REFUSED_FROM_HERE_DETAIL = wording.DIARY_SESSION_REFUSED_DETAIL
 
 
-class _NoEchoRoute(DishkaAnnotatedRoute):
+class _NoEchoRoute(_NoStoreRoute):
     """A route whose 422 names what was wrong and never repeats what was sent.
 
     FastAPI's validation answer carries each refused value back as ``input``.
