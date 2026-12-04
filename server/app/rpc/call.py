@@ -198,24 +198,30 @@ class Stream:
     peer: str | None
     class_id: int
     device_id: int
+    account_id: int | None
     role: Role | None = None
 
-    async def recheck(self) -> None:
+    async def recheck(self) -> bool:
         """The gate again, in a scope of its own, or the refusal it makes.
 
         On every event and every heartbeat: a device revoked, or its class
         deleted with its devices, since the last check is refused here, as a
-        unary call would be, and the stream ends with that refusal.
+        unary call would be, and the stream ends with that refusal. If linking
+        changes the stream's account principal, return ``False`` so it closes
+        cleanly and a reconnect acquires the right account quota.
         """
         self.settings, admitted = await _admitted(self.method, self.headers)
-        self.device_id, self.class_id = _device_and_class(self.method, admitted)
+        identity = _stream_identity(self.method, admitted)
+        unchanged = identity == (self.device_id, self.class_id, self.account_id)
+        self.device_id, self.class_id, self.account_id = identity
         self.role = admitted.role
+        return unchanged
 
 
-def _device_and_class(method: Method, admitted: gate.Admitted) -> tuple[int, int]:
+def _stream_identity(method: Method, admitted: gate.Admitted) -> tuple[int, int, int | None]:
     if admitted.device is None or admitted.school_class is None:
         raise RuntimeError(f"{method.key} streams to a caller that is no device")
-    return admitted.device.id, admitted.school_class.id
+    return admitted.device.id, admitted.school_class.id, admitted.device.telegram_id
 
 
 async def _admitted(
@@ -248,7 +254,7 @@ async def stream(
         raise ConnectError(Code.UNIMPLEMENTED, NOT_IMPLEMENTED)
     try:
         settings, admitted = await _admitted(method, headers)
-        device_id, class_id = _device_and_class(method, admitted)
+        device_id, class_id, account_id = _stream_identity(method, admitted)
         call = Stream(
             method=method,
             settings=settings,
@@ -256,6 +262,7 @@ async def stream(
             peer=peer,
             class_id=class_id,
             device_id=device_id,
+            account_id=account_id,
             role=admitted.role,
         )
         # `aclosing`, because closing this generator — the client gone, the

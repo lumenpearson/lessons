@@ -63,14 +63,14 @@ Failed joins are rate-limited per client address (thirty per fifteen minutes,
 counted in the database so the limit survives serverless cold starts); a
 blocked client gets `429` with `Retry-After`.
 
-Successful joins are not counted, so it is the class that bounds them: once a class holds
-300 live devices — a revoked one is a tombstone and does not count — its class code is
-answered with `409` and a Russian sentence in `detail`, and mints nothing. That `409` is not
-a failed attempt for the limiter either, for the reason the invite-only `403` below is not.
-A personal code from the bot still joins a full class: it is minted one phone at a time for
-a member the bot knows, and it is the way in left to a family if somebody has used the
-class code to fill the class. The number is generous on purpose — `MAX_DEVICES_PER_CLASS`
-in `api/public.py` says how it was reached — and an admin makes room by revoking old phones.
+Successful joins are not counted, so the durable limits are on what they allocate. Once a
+class holds 300 live devices — a revoked one is a tombstone and does not count — either kind
+of code is answered with `409` and mints nothing. A personal code also stops when its
+Telegram account has five live phones in that class. Those refusals do not count as failed
+guesses and do not spend the one-use personal code. An administrator explicitly makes room
+by revoking an old phone before the member redeems that code for its replacement. The class
+number is generous on purpose — `MAX_DEVICES_PER_CLASS` in `api/public.py` says how it was
+reached — while the smaller account limit makes ordinary replacement explicit sooner.
 
 ### Who lets a phone in: the class code or the bot
 
@@ -111,7 +111,7 @@ to the log.
 | `401` | Missing, malformed, unknown or revoked token — **the client must drop its session**, not merely report it |
 | `403` | The device is not linked, or its account lacks the role (`detail` says which). On `/join` it is the one refusal below that is not about the code being wrong: the class takes personal invites only |
 | `404` | Join code, class, homework, task or event does not exist - or is not this class's. On a write to homework, a substitution, an event, a day, a task, `/me`, or `/manage`'s subjects, bell schedules, devices, access requests, class and term scheme, also a row another write deleted between this one's read and its commit (#384, #654), with the sentence a request for a missing row of that kind gets — `Class no longer exists` for `/me` and the scheme, whose class was deleted with its devices and its terms; nothing is written. Two writes answer that race with another status: a term moved by `PUT /manage/terms/{index}` with its own `422`, «Такого периода нет.», and a diary correction with a `409` (below). A timetable import whose class or expected default bell schedule disappeared also answers `404`, `Unknown bell schedule`, and rolls back without recreating the deleted parent (#657) |
-| `409` | On `/join`: the class already holds as many live phones as its class code admits. The code is right; a personal code from the bot still joins. On `PUT /diary/students/{id}/overrides`: the correction was reset or cleared by another write between this one's read and its commit (#654) |
+| `409` | On `/join`: the class already holds 300 live phones, or the personal code's account holds five in that class. The code remains usable after an administrator revokes an old phone. On `PUT /diary/students/{id}/overrides`: the correction was reset or cleared by another write between this one's read and its commit (#654) |
 | `422` | Parameter out of range or body invalid |
 | `429` | Too many failed join attempts |
 
@@ -1766,6 +1766,11 @@ page answers differently there but three things.
   every thirty seconds, until the host's kernel gives up on the connection — about a quarter
   of an hour on Linux's defaults, by calculation — or until the same token opens a new
   stream, which ends the old one.
+- **Streams have shared bounds.** A linked account may hold three streams in one class, a
+  class may hold three hundred including anonymous devices, and the single host process may
+  hold one thousand. Opening beyond a bound ends with `RESOURCE_EXHAUSTED` / `THROTTLED`
+  before a heartbeat gate starts. Reconnecting the same device replaces its old stream and
+  does not consume another slot.
 
 The Android app subscribes from the started class home in a gRPC build with app
 streaming enabled. The subscription follows the active class, device token and

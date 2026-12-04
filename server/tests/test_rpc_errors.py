@@ -89,6 +89,10 @@ HELD_BY: dict[type[Exception], tuple[str, str] | str] = {
         "test_v2_devices.py",
         "test_a_full_class_refuses_its_code_with_the_limit_and_does_not_count_it",
     ),
+    join.PersonalDeviceLimitReached: (
+        "test_v2_devices.py",
+        "test_a_personal_account_at_its_device_limit_is_refused_with_that_limit",
+    ),
     window.YearOutOfBounds: (
         "test_v2_window.py",
         "test_a_year_outside_the_bounds_is_refused_on_its_field",

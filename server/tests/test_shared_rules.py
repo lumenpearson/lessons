@@ -70,6 +70,7 @@ def test_a_bearer_is_read_by_one_rule(header, token) -> None:
 def test_every_limiter_is_one_instance_whichever_module_names_it() -> None:
     assert public.join_limiter is security.join_limiter
     assert public.MAX_DEVICES_PER_CLASS == security.MAX_DEVICES_PER_CLASS == 300
+    assert security.MAX_PERSONAL_DEVICES_PER_ACCOUNT == 5
     assert diary.diary_login_limiter is security.diary_login_limiter
     assert diary.diary_open_limiter is security.diary_open_limiter
     assert directory.directory_limiter is security.directory_limiter

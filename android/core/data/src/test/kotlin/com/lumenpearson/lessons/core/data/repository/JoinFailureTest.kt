@@ -14,9 +14,9 @@ import retrofit2.Response
 /**
  * The refusals `POST /api/v1/join` can give to a code that was typed in
  * correctly, and why none of them may be the same sentence as another. The
- * fourth, a `409` for a class already holding as many phones as its code
- * admits (#199), is the [InviteOnly][JoinFailure.InviteOnly] shape again: a
- * right code whose way forward is in the bot.
+ * fourth, a `409` for a class or personal account already holding its phone
+ * allowance (#199), is the [InviteOnly][JoinFailure.InviteOnly] shape again:
+ * a right code whose way forward is outside the join screen.
  *
  * A `404` means no class answers to this code, and the thing to do about it is
  * to check the code with whoever handed it out. A `403` means the code names a
@@ -49,7 +49,7 @@ class JoinFailureTest {
     /**
      * #199: the code is right and the class is full. Left as a [JoinFailure.Rejected]
      * it reached the screen as «Не удалось подключиться: HTTP 409 error» —
-     * English, and silent about the two ways in that are left.
+     * English, and silent about the administrator action that makes room.
      */
     @Test
     fun `a 409 is a full class, not a wrong code or a server fault`() {

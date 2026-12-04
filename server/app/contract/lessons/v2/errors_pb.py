@@ -71,8 +71,8 @@ class ErrorReason(Enum):
             CLASS_INVITE_ONLY = 6
             ```
         DEVICE_LIMIT_REACHED:
-            RESOURCE_EXHAUSTED. metadata `limit`: how many live phones the class code
-            admits (#199). A personal code from the bot still works.
+            RESOURCE_EXHAUSTED. metadata `limit`: how many live phones the class or
+            the personal code's Telegram account admits (#199).
             v1: 409 from /join.
 
             ```proto

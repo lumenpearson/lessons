@@ -26,6 +26,12 @@ reconnecting in a loop holds one stream, not a growing number. The map is
 this process's alone and writes nothing, which the host's single instance
 allows (``app/watch.py``).
 
+The same map bounds the resources above device identity: three streams per
+linked account and class, three hundred per class including anonymous phones,
+and one thousand in the process. A quota refusal happens before the heartbeat
+loop starts and carries ``THROTTLED``; replacing the same device's stream does
+not spend a second slot.
+
 Where streaming is off — on Vercel always, and wherever ``LESSONS_STREAMING``
 is not true — the method says the feature is not here, after the gate has
 checked the caller like any other (decision 7).
@@ -36,6 +42,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 from collections.abc import AsyncGenerator, Callable, Iterator
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from app import watch as bus
@@ -43,6 +50,7 @@ from app.contract.lessons.v2.errors_pb import ErrorReason
 from app.contract.lessons.v2.watch_pb import WatchClassRequest, WatchClassResponse
 from app.rpc import values
 from app.rpc.errors import Refusal
+from app.security import MAX_DEVICES_PER_CLASS
 
 if TYPE_CHECKING:
     from app.rpc.call import Stream
@@ -59,25 +67,64 @@ NOT_HERE = "Streaming is served by the host target, not by this deployment"
 #: gate's reads each per half a minute.
 HEARTBEAT_SECONDS = 30.0
 
-#: Each device's stream, by the device's id: the event that stream waits on.
-#: Setting it is how a newer stream from the device ends the older one, which
-#: is otherwise asleep until its class changes or its heartbeat is due.
-_held: dict[int, asyncio.Event] = {}
+#: A member may watch from several ordinary devices at once, but not turn
+#: freshly minted device ids into an open-ended number of gate loops.
+MAX_STREAMS_PER_ACCOUNT = 3
+
+#: One class can never consume more streams than its complete live-device
+#: allowance, including anonymous devices that have no account principal.
+MAX_STREAMS_PER_CLASS = MAX_DEVICES_PER_CLASS
+
+#: The supported host is one process. Keep one tenant or many full classes
+#: from consuming an unbounded number of its connections and heartbeat gates.
+MAX_STREAMS_PER_PROCESS = 1000
+
+STREAM_LIMIT_REACHED = "Too many active streams; close another stream before retrying"
+
+
+@dataclass(frozen=True)
+class _HeldStream:
+    woken: asyncio.Event
+    class_id: int
+    account_id: int | None
+
+
+#: Each device's stream, by device id. Replacing one entry preserves the
+#: reconnect behaviour without briefly charging both old and new streams.
+_held: dict[int, _HeldStream] = {}
 
 
 @contextlib.contextmanager
-def _one_stream_per_device(device_id: int, woken: asyncio.Event) -> Iterator[Callable[[], bool]]:
-    """Make the stream waiting on ``woken`` the device's one, waking the one it
-    replaces; yields whether a newer one has replaced this one since."""
+def _one_stream_per_device(
+    device_id: int, class_id: int, account_id: int | None, woken: asyncio.Event
+) -> Iterator[Callable[[], bool]]:
+    """Reserve one bounded stream slot, replacing this device's older one."""
     older = _held.get(device_id)
-    _held[device_id] = woken
+    others = [held for held_device, held in _held.items() if held_device != device_id]
+    if len(others) >= MAX_STREAMS_PER_PROCESS:
+        raise Refusal(
+            ErrorReason.THROTTLED, STREAM_LIMIT_REACHED, retry_after_seconds=1
+        )
+    if sum(held.class_id == class_id for held in others) >= MAX_STREAMS_PER_CLASS:
+        raise Refusal(
+            ErrorReason.THROTTLED, STREAM_LIMIT_REACHED, retry_after_seconds=1
+        )
+    if account_id is not None and sum(
+        held.class_id == class_id and held.account_id == account_id for held in others
+    ) >= MAX_STREAMS_PER_ACCOUNT:
+        raise Refusal(
+            ErrorReason.THROTTLED, STREAM_LIMIT_REACHED, retry_after_seconds=1
+        )
+
+    held = _HeldStream(woken=woken, class_id=class_id, account_id=account_id)
+    _held[device_id] = held
     if older is not None:
-        older.set()
+        older.woken.set()
     try:
-        yield lambda: _held.get(device_id) is not woken
+        yield lambda: _held.get(device_id) is not held
     finally:
         # A replaced stream leaves the newer one's place alone.
-        if _held.get(device_id) is woken:
+        if _held.get(device_id) is held:
             del _held[device_id]
 
 
@@ -90,7 +137,9 @@ async def watch_class(
         raise Refusal(ErrorReason.FEATURE_UNSUPPORTED, NOT_HERE, feature=STREAMING)
     with (
         bus.watching(call.class_id) as woken,
-        _one_stream_per_device(call.device_id, woken) as replaced,
+        _one_stream_per_device(
+            call.device_id, call.class_id, call.account_id, woken
+        ) as replaced,
     ):
         while True:
             yield _now(call.class_id)
@@ -101,7 +150,8 @@ async def watch_class(
                 # Ended, not refused: nothing is wrong with the phone, and the
                 # gate is not asked again for a stream nobody reads.
                 return
-            await call.recheck()
+            if not await call.recheck():
+                return
 
 
 def _now(class_id: int) -> WatchClassResponse:

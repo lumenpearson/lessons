@@ -27,6 +27,7 @@ from sqlalchemy.orm.exc import StaleDataError
 from app.models import DeviceInvite, DeviceToken, JoinMode, SchoolClass
 from app.security import (
     MAX_DEVICES_PER_CLASS,
+    MAX_PERSONAL_DEVICES_PER_ACCOUNT,
     Throttled,
     hash_token,
     join_limiter,
@@ -58,9 +59,15 @@ class ClassInviteOnly(JoinRefused):
 
 
 class DeviceLimitReached(JoinRefused):
-    """The class code has put :data:`MAX_DEVICES_PER_CLASS` live phones in."""
+    """The class has :data:`MAX_DEVICES_PER_CLASS` live phones."""
 
     limit = MAX_DEVICES_PER_CLASS
+
+
+class PersonalDeviceLimitReached(DeviceLimitReached):
+    """One account has connected its allowance of live personal devices."""
+
+    limit = MAX_PERSONAL_DEVICES_PER_ACCOUNT
 
 
 @dataclass(frozen=True)
@@ -78,6 +85,22 @@ async def live_devices(session: AsyncSession, class_id: int) -> int:
         select(func.count())
         .select_from(DeviceToken)
         .where(DeviceToken.class_id == class_id, DeviceToken.revoked.is_(False))
+    )
+    return count or 0
+
+
+async def live_personal_devices(
+    session: AsyncSession, class_id: int, telegram_id: int
+) -> int:
+    """Live phones currently linked to one account in one class."""
+    count = await session.scalar(
+        select(func.count())
+        .select_from(DeviceToken)
+        .where(
+            DeviceToken.class_id == class_id,
+            DeviceToken.telegram_id == telegram_id,
+            DeviceToken.revoked.is_(False),
+        )
     )
     return count or 0
 
@@ -136,26 +159,33 @@ async def join(
             await join_limiter.forgive(session, attempt)
         raise JoinCodeUnknown("unknown join code")
 
-    if invite is None and await live_devices(session, school_class.id) >= MAX_DEVICES_PER_CLASS:
-        # Only the class code is bounded. A personal code is minted by the bot
-        # for a member it knows, one phone at a time, with a name in the
-        # journal: it is not what the bound is against, and it is the way in
-        # left to a family when somebody has filled the class through the
-        # shared code. Not counted against the throttle, for the reason the
-        # invite-only refusal is not — a real code, not a guess. A burst of
-        # joins that all counted before any committed can pass the bound by its
-        # own size, and no further: after it, every join counts past it.
-        await join_limiter.forgive(session, attempt)
-        raise DeviceLimitReached("class is full")
-
     # Cascading deletion locks Class before DeviceInvite; reversing that
-    # order here would cycle when the token's foreign key asks for Class.
+    # order here would cycle when the token's foreign key asks for Class. The
+    # exclusive lock also serialises the counts with the token insert, so a
+    # concurrent burst cannot make every request observe the same free slot.
     try:
-        await gone.lock_parent(session, SchoolClass, school_class.id)
+        await gone.lock_parent(session, SchoolClass, school_class.id, exclusive=True)
     except StaleDataError:
         await session.rollback()
         await join_limiter.forgive(session, attempt)
         raise JoinCodeUnknown("class deleted during join") from None
+
+    if await live_devices(session, school_class.id) >= MAX_DEVICES_PER_CLASS:
+        # Every successful code allocates the same persistent token and stream
+        # slot, so personal codes share the class boundary. A real code is not
+        # a guess and therefore does not spend the caller's guessing budget.
+        await join_limiter.forgive(session, attempt)
+        raise DeviceLimitReached("class is full")
+
+    if invite is not None and (
+        await live_personal_devices(session, school_class.id, invite.telegram_id)
+        >= MAX_PERSONAL_DEVICES_PER_ACCOUNT
+    ):
+        # Refuse before burning the one-use code: after an administrator
+        # explicitly revokes an abandoned phone, the still-live code can be
+        # redeemed for its intended replacement.
+        await join_limiter.forgive(session, attempt)
+        raise PersonalDeviceLimitReached("account has too many personal devices")
 
     # Spent before the token is minted, not after: the update is what makes
     # "one code, one phone" true against a second request that read the same
