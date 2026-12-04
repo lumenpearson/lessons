@@ -186,7 +186,8 @@ internal class LessonsPreferences(
      */
     suspend fun addSession(value: Session) {
         write { prefs ->
-            prefs.writeMemberships(prefs.memberships().withMembership(value.copy(token = vault.seal(value.token))))
+            val sealed = vault.seal(value.token).getOrThrow()
+            prefs.writeMemberships(prefs.memberships().withMembership(value.copy(token = sealed)))
             prefs.activate(value.classId)
         }
     }
@@ -302,7 +303,7 @@ internal class LessonsPreferences(
     private val unlockedDiaryStore: DiarySessionStore by lazy {
         object : DiarySessionStore by this@LessonsPreferences {
             override suspend fun writeDiarySession(value: DiarySession) {
-                write { it.putDiarySession(value.copy(token = vault.seal(value.token))) }
+                write { it.putDiarySession(value.copy(token = vault.seal(value.token).getOrThrow())) }
             }
 
             override suspend fun forgetDiary() {

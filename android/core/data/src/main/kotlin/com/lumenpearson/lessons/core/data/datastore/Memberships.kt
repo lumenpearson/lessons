@@ -171,7 +171,8 @@ internal fun Preferences.openActiveMembership(vault: TokenVault): Session? = act
 
 /**
  * The list [raw] with every token still stored bare sealed through [vault], or
- * `null` when there is nothing to seal — or nothing readable to seal it in.
+ * removed when sealing fails. `null` means there is nothing to seal, or the
+ * list is not readable.
  *
  * Record by record, on the JSON itself rather than through [memberships]: a
  * record this build cannot decode, or one carrying fields a newer build wrote,
@@ -186,10 +187,11 @@ internal fun sealedMembershipList(raw: String, vault: TokenVault): String? {
         val record = element as? JsonObject ?: return@map element
         val token = (record["token"] as? JsonPrimitive)?.takeIf { it.isString }?.content
         if (token == null || !isBare(token)) return@map element
-        val stored = vault.seal(token)
-        if (stored == token) return@map element
         changed = true
-        JsonObject(record + ("token" to JsonPrimitive(stored)))
+        vault.seal(token).fold(
+            onSuccess = { stored -> JsonObject(record + ("token" to JsonPrimitive(stored))) },
+            onFailure = { JsonObject(record - "token") },
+        )
     }
     return if (changed) JsonArray(sealed).toString() else null
 }

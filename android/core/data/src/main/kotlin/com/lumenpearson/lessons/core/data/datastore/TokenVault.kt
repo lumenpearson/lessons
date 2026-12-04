@@ -47,27 +47,25 @@ internal class TokenVault(private val cipher: TokenCipher) {
     private class Opened(val token: String?)
 
     /**
-     * The value to write in place of [token].
+     * The value to write in place of [token], or the reason it could not be
+     * sealed.
      *
-     * A key that cannot be used at all leaves the bearer as it arrived rather
-     * than refusing to store it. Refusing would turn a phone whose Keystore is
-     * broken into one that can never join a class or sign in to a diary, and
-     * the bearer would still have been in memory; written bare, it is exactly
-     * what every install held before this existed, and [TokenSealing] tries
-     * again on the next start. It is the one plaintext this class ever writes.
+     * Failure is explicit because a bearer must never become the persistence
+     * fallback for a Keystore error. New sessions propagate it without writing;
+     * [TokenSealing] removes a legacy bare bearer when it cannot replace it.
      */
-    @Suppress("ReturnCount") // Each early answer is a case the paragraph above names.
-    fun seal(token: String): String {
-        if (isSealed(token)) return token
-        val sealed = try {
-            SEALED_PREFIX + Base64.getEncoder().encodeToString(cipher.seal(token.toByteArray(Charsets.UTF_8)))
-        } catch (_: Exception) {
-            return token
+    fun seal(token: String): Result<String> {
+        if (isSealed(token)) return Result.success(token)
+        return try {
+            val sealed =
+                SEALED_PREFIX + Base64.getEncoder().encodeToString(cipher.seal(token.toByteArray(Charsets.UTF_8)))
+            // Remembered at once, so the refresh that follows the write does not
+            // ask the Keystore for what this call has just handed it.
+            opened[sealed] = Opened(token)
+            Result.success(sealed)
+        } catch (failure: Exception) {
+            Result.failure(failure)
         }
-        // Remembered at once, so the refresh that follows the write does not
-        // ask the Keystore for what this call has just handed it.
-        opened[sealed] = Opened(token)
-        return sealed
     }
 
     /**

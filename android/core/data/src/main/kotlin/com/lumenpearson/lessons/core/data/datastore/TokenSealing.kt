@@ -20,8 +20,9 @@ import com.lumenpearson.lessons.core.data.repository.DiarySession
  * **It never throws.** An exception out of a migration is an exception out of
  * every read of the file, and the preferences' read side degrades only an
  * `IOException` to defaults; anything else would be a crash at launch, for
- * ever. A token the Keystore will not seal stays as it is (see
- * [TokenVault.seal]), and the next start asks again.
+ * ever. A token the Keystore will not seal is removed rather than left in the
+ * plain preferences file; the class can be rejoined and the diary target still
+ * leads back to its sign-in form.
  */
 internal class TokenSealing(private val vault: TokenVault) : DataMigration<Preferences> {
 
@@ -47,8 +48,16 @@ internal fun Preferences.holdsBareToken(): Boolean =
  * (writing the list is a join's business, not a migration's), and the diary's.
  */
 internal fun MutablePreferences.sealBareTokens(vault: TokenVault) {
-    this[MembershipKeys.TOKEN]?.takeIf(::isBare)?.let { this[MembershipKeys.TOKEN] = vault.seal(it) }
-    this[DiaryKeys.TOKEN]?.takeIf(::isBare)?.let { this[DiaryKeys.TOKEN] = vault.seal(it) }
+    this[MembershipKeys.TOKEN]?.takeIf(::isBare)?.let { token ->
+        vault.seal(token)
+            .onSuccess { this[MembershipKeys.TOKEN] = it }
+            .onFailure { remove(MembershipKeys.TOKEN) }
+    }
+    this[DiaryKeys.TOKEN]?.takeIf(::isBare)?.let { token ->
+        vault.seal(token)
+            .onSuccess { this[DiaryKeys.TOKEN] = it }
+            .onFailure { dropDiaryToken() }
+    }
     this[MembershipKeys.SESSIONS]
         ?.let { sealedMembershipList(it, vault) }
         ?.let { this[MembershipKeys.SESSIONS] = it }
