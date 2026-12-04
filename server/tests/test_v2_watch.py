@@ -30,6 +30,7 @@ from app import watch
 from app.bot.handlers.content.homework import homework_text
 from app.contract.google.rpc.error_details_pb import ErrorInfo
 from app.contract.google.rpc.status_pb import Status
+from app.contract.lessons.v2.errors_pb import ErrorReason
 from app.contract.lessons.v2.homework_pb import CreateHomeworkRequest, Homework
 from app.contract.lessons.v2.me_pb import CreateTaskRequest, Task
 from app.contract.lessons.v2.school_class_pb import DeleteClassRequest
@@ -37,6 +38,7 @@ from app.contract.lessons.v2.watch_pb import WatchClassResponse
 from app.db import SessionLocal, engine
 from app.models import DeviceToken, Role, SchoolClass
 from app.rpc import watch as rpc_watch
+from app.rpc.errors import Refusal
 from app.security import hash_token
 
 PATH = "/api/rpc/lessons.v2.WatchService/WatchClass"
@@ -48,6 +50,81 @@ BEAT = 0.3
 #: How long a test waits for a message it is owed: generous, because a loaded
 #: CI worker is slow, and a stream that works answers in milliseconds.
 PATIENCE = 5.0
+
+
+@pytest.fixture
+def empty_stream_slots():
+    """Quota checks leave the process registry exactly as they found it."""
+    assert not rpc_watch._held
+    yield
+    assert not rpc_watch._held
+
+
+def _slot(device_id: int, class_id: int, account_id: int | None):
+    return rpc_watch._one_stream_per_device(
+        device_id, class_id, account_id, asyncio.Event()
+    )
+
+
+def test_one_linked_account_cannot_turn_device_ids_into_more_streams(
+    empty_stream_slots, monkeypatch
+) -> None:
+    monkeypatch.setattr(rpc_watch, "MAX_STREAMS_PER_ACCOUNT", 1)
+    monkeypatch.setattr(rpc_watch, "MAX_STREAMS_PER_CLASS", 10)
+    monkeypatch.setattr(rpc_watch, "MAX_STREAMS_PER_PROCESS", 10)
+
+    with _slot(1, 10, 100):
+        with pytest.raises(Refusal) as refused:
+            with _slot(2, 10, 100):
+                pass
+        assert refused.value.reason == ErrorReason.THROTTLED
+        with _slot(3, 10, 200):
+            assert len(rpc_watch._held) == 2
+
+
+def test_one_class_cannot_fill_the_process_with_streams(
+    empty_stream_slots, monkeypatch
+) -> None:
+    monkeypatch.setattr(rpc_watch, "MAX_STREAMS_PER_ACCOUNT", 10)
+    monkeypatch.setattr(rpc_watch, "MAX_STREAMS_PER_CLASS", 1)
+    monkeypatch.setattr(rpc_watch, "MAX_STREAMS_PER_PROCESS", 10)
+
+    with _slot(1, 10, 100):
+        with pytest.raises(Refusal) as refused:
+            with _slot(2, 10, 200):
+                pass
+        assert refused.value.reason == ErrorReason.THROTTLED
+        with _slot(3, 20, 200):
+            assert len(rpc_watch._held) == 2
+
+
+def test_the_process_refuses_streams_past_its_global_bound(
+    empty_stream_slots, monkeypatch
+) -> None:
+    monkeypatch.setattr(rpc_watch, "MAX_STREAMS_PER_ACCOUNT", 10)
+    monkeypatch.setattr(rpc_watch, "MAX_STREAMS_PER_CLASS", 10)
+    monkeypatch.setattr(rpc_watch, "MAX_STREAMS_PER_PROCESS", 1)
+
+    with _slot(1, 10, 100):
+        with pytest.raises(Refusal) as refused:
+            with _slot(2, 20, 200):
+                pass
+        assert refused.value.reason == ErrorReason.THROTTLED
+
+
+def test_reconnecting_the_same_device_replaces_instead_of_spending_a_slot(
+    empty_stream_slots, monkeypatch
+) -> None:
+    monkeypatch.setattr(rpc_watch, "MAX_STREAMS_PER_ACCOUNT", 1)
+    monkeypatch.setattr(rpc_watch, "MAX_STREAMS_PER_CLASS", 1)
+    monkeypatch.setattr(rpc_watch, "MAX_STREAMS_PER_PROCESS", 1)
+    older = asyncio.Event()
+
+    with rpc_watch._one_stream_per_device(1, 10, 100, older) as replaced:
+        with _slot(1, 10, 100):
+            assert older.is_set()
+            assert replaced()
+            assert len(rpc_watch._held) == 1
 
 
 @pytest.fixture

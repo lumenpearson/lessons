@@ -353,13 +353,17 @@ CORRECTION_GONE_DETAIL = "this field has no correction"
 
 #: v1's ``POST /join`` and v2's ``CreateDevice``, for each refusal of
 #: ``services/join.py``: too many wrong codes, a code that names nothing, a
-#: class that takes personal codes only, and a class at its phone limit.
+#: class that takes personal codes only, and a class or account at its phone limit.
 JOIN_THROTTLED_DETAIL = "Too many join attempts"
 JOIN_UNKNOWN_CODE_DETAIL = "Unknown join code"
 JOIN_INVITE_ONLY_DETAIL = "Этот класс принимает только по личному приглашению из бота"
 JOIN_DEVICE_LIMIT_DETAIL = (
-    "К классу подключено слишком много телефонов. Возьмите личный код в боте "
-    "(«📱 Подключить телефон») или попросите администратора отключить старые телефоны"
+    "К классу подключено слишком много телефонов. "
+    "Попросите администратора отключить старые телефоны"
+)
+JOIN_PERSONAL_DEVICE_LIMIT_DETAIL = (
+    "К вашему аккаунту подключено слишком много телефонов в этом классе. "
+    "Попросите администратора отключить старый телефон перед подключением нового"
 )
 
 #: v1's ``/manage/subjects`` and v2's ``SubjectService``: an id that names no

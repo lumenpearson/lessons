@@ -50,12 +50,12 @@ sealed interface JoinError {
     data object InviteOnly : JoinError
 
     /**
-     * The code is real and the class already holds as many phones as the class
-     * code will let in (#199).
+     * The code is real and the class or personal account already holds its
+     * live-phone allowance (#199).
      *
      * Its own case for the reason [InviteOnly] is: the answer is not on this
-     * screen. A personal code from the bot still gets in, and an admin can make
-     * room by switching old phones off; «проверьте код» would help with neither.
+     * screen. An admin can make room by switching old phones off;
+     * «проверьте код» would not help.
      */
     data object ClassFull : JoinError
 

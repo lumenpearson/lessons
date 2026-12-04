@@ -180,6 +180,14 @@ def _device_limit_reached(error: join.DeviceLimitReached) -> Refusal:
     )
 
 
+def _personal_device_limit_reached(error: join.PersonalDeviceLimitReached) -> Refusal:
+    return Refusal(
+        ErrorReason.DEVICE_LIMIT_REACHED,
+        wording.JOIN_PERSONAL_DEVICE_LIMIT_DETAIL,
+        limit=error.limit,
+    )
+
+
 def _diary_disabled(_error: diary_service.DiaryDisabled) -> Refusal:
     return Refusal(ErrorReason.DIARY_DISABLED, wording.DIARY_DISABLED_DETAIL)
 
@@ -475,6 +483,7 @@ TABLE: Mapping[type[Exception], Callable[[Any], Refusal]] = {
     join.JoinThrottled: _join_throttled,
     join.JoinCodeUnknown: _join_code_unknown,
     join.ClassInviteOnly: _class_invite_only,
+    join.PersonalDeviceLimitReached: _personal_device_limit_reached,
     join.DeviceLimitReached: _device_limit_reached,
     diary_service.DiaryDisabled: _diary_disabled,
     window.YearOutOfBounds: _year_out_of_bounds,

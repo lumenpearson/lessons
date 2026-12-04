@@ -274,6 +274,11 @@ async def join(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail=wording.JOIN_UNKNOWN_CODE_DETAIL
         ) from None
+    except join_service.PersonalDeviceLimitReached:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=wording.JOIN_PERSONAL_DEVICE_LIMIT_DETAIL,
+        ) from None
     except join_service.DeviceLimitReached:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=wording.JOIN_DEVICE_LIMIT_DETAIL

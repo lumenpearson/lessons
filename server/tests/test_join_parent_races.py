@@ -5,7 +5,6 @@ import asyncio
 import pytest
 from sqlalchemy import delete, func, select, text
 
-from app import wording
 from app.contract.lessons.v2.device_pb import CreateDeviceRequest
 from app.db import SessionLocal
 from app.models import AuditEntry, DeviceToken, JoinAttempt, JoinMode, SchoolClass
@@ -41,40 +40,34 @@ async def test_class_code_join_refuses_a_class_deleted_after_lookup_without_coun
 
 
 @pytest.mark.parametrize("transport", ["v1", "rest", "connect"])
-async def test_device_creation_transports_refuse_class_loss_after_the_device_count(
+async def test_device_creation_transports_lock_the_class_before_the_device_count(
     v2, session, school_class, monkeypatch, transport
 ):
-    class_id, code = school_class.id, school_class.join_code
-    await session.commit()
+    code = school_class.join_code
+    real_lock = join.gone.lock_parent
     real_count = join.live_devices
-    staged = []
+    order = []
 
-    async def deleted_after_count(*args, **kwargs):
-        count = await real_count(*args, **kwargs)
-        if not staged:
-            async with SessionLocal() as other:
-                await other.execute(delete(SchoolClass).where(SchoolClass.id == class_id))
-                await other.commit()
-            staged.append(True)
-        return count
+    async def observed_lock(*args, **kwargs):
+        await real_lock(*args, **kwargs)
+        order.append(("lock", kwargs.get("exclusive")))
 
-    monkeypatch.setattr(join, "live_devices", deleted_after_count)
+    async def observed_count(*args, **kwargs):
+        assert order == [("lock", True)]
+        order.append(("count", None))
+        return await real_count(*args, **kwargs)
+
+    monkeypatch.setattr(join.gone, "lock_parent", observed_lock)
+    monkeypatch.setattr(join, "live_devices", observed_count)
     if transport == "v1":
         answer = await v2.http.post("/api/v1/join", json={"code": code, "device_name": "Phone"})
-        assert (answer.status_code, answer.json()) == (
-            404, {"detail": wording.JOIN_UNKNOWN_CODE_DETAIL}
-        )
+        assert answer.status_code == 200, answer.text
     else:
         answer = await getattr(v2, transport)(
             "DeviceService/CreateDevice", CreateDeviceRequest(code=code, device_name="Phone")
         )
-        assert (answer.status, answer.code, answer.reason, answer.error) == (
-            404, "NOT_FOUND", "JOIN_CODE_UNKNOWN", wording.JOIN_UNKNOWN_CODE_DETAIL
-        )
-    assert staged == [True]
-    async with SessionLocal() as fresh:
-        for model in [DeviceToken, AuditEntry, JoinAttempt]:
-            assert await fresh.scalar(select(func.count()).select_from(model)) == 0
+        assert answer.code is None, answer.body
+    assert order == [("lock", True), ("count", None)]
 
 
 async def test_personal_code_join_and_class_deletion_do_not_form_a_parent_child_lock_cycle(

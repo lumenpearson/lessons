@@ -279,7 +279,7 @@ def _utcnow() -> datetime:
 #: blocked by each other's successes.
 join_limiter = JoinThrottle(limit=30, window=900.0)
 
-#: The most live phones the class code will put into one class (#199). The
+#: The most live phones any join code will put into one class (#199). The
 #: throttle counts only failures, so without this a caller holding a real code
 #: could mint read tokens for ever, each one alive until 180 days of silence.
 #:
@@ -289,9 +289,14 @@ join_limiter = JoinThrottle(limit=30, window=900.0)
 #: it was minted for, since a reinstall, a cleared app or a new phone each join
 #: again and leave the old token live until `cron.DEVICE_TOKEN_TTL` prunes it.
 #: Doubling for that residue gives ~250; 300 is that with room to spare. A class
-#: that really does reach it has an admin who can switch old phones off, and a
-#: personal code from the bot is not counted against it at all.
+#: that really does reach it has an admin who can switch old phones off.
 MAX_DEVICES_PER_CLASS = 300
+
+#: Live phones one Telegram account may connect to one class with personal
+#: codes. Five leaves room for a phone, a tablet and ordinary replacements,
+#: while making a member ask an administrator to revoke an abandoned phone
+#: before allocating more persistent tokens in their name.
+MAX_PERSONAL_DEVICES_PER_ACCOUNT = 5
 
 #: Failed diary sign-ins one caller may make in a quarter of an hour.
 #:

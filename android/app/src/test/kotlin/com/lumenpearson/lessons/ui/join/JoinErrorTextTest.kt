@@ -55,17 +55,15 @@ class JoinErrorTextTest {
         compose.onNodeWithText("📱 Подключить телефон", substring = true).assertIsDisplayed()
     }
 
-    /**
-     * #199: both ways in that are left, by the bot's own button names — a
-     * personal code, which the bound does not count, and an admin making room.
-     */
+    /** #199: the code stays usable after an admin explicitly makes room. */
     @Test
-    fun `a full class points at a personal code and at the admin's device list`() {
+    fun `a full class points at the admin's device list and retry`() {
         show(JoinError.ClassFull)
 
-        compose.onNodeWithText("код класса больше не пускает", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("«📱 Подключить телефон»", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("классу или вашему аккаунту", substring = true).assertIsDisplayed()
         compose.onNodeWithText("«⚙️ Класс» → «📱 Устройства»", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("используйте этот код снова", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("«📱 Подключить телефон»", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Проверьте", substring = true).assertDoesNotExist()
     }
 

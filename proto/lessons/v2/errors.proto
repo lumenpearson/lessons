@@ -42,8 +42,8 @@ enum ErrorReason {
   // PERMISSION_DENIED. A real class code for a class that takes personal codes
   // only; not counted, because the caller had a real code. v1: 403 from /join.
   CLASS_INVITE_ONLY = 6;
-  // RESOURCE_EXHAUSTED. metadata `limit`: how many live phones the class code
-  // admits (#199). A personal code from the bot still works.
+  // RESOURCE_EXHAUSTED. metadata `limit`: how many live phones the class or
+  // the personal code's Telegram account admits (#199).
   // v1: 409 from /join.
   DEVICE_LIMIT_REACHED = 7;
   // RESOURCE_EXHAUSTED. metadata `retry_after_seconds`.

@@ -823,9 +823,11 @@ docker run -p 127.0.0.1:8000:8000 --env-file host.env lessons-host
   never both.
 - **One instance.** Two would each stream what they wrote and miss what the other did.
 - **One stream per phone.** A phone that opens `WatchClass` again under the same device
-  token ends the stream that token held, so the host holds at most one stream per token
-  that has ever opened one — not one per live phone: a phone that joins again mints a new
-  token, and the old token's stream stands as an orphan rather than closing. Under pyvoy,
+  token ends the stream that token held. The host additionally admits at most three streams
+  per linked account in a class, 300 per class including anonymous phones, and 1,000 in the
+  process; a refusal happens before the heartbeat loop begins. A phone that joins again
+  mints a new token, but those shared bounds keep the old token's orphan from growing the
+  host's work indefinitely. Under pyvoy,
   `app.host.envoy_config` sets an HTTP/2 `connection_keepalive` on Envoy (a thirty-second
   interval, to match the stream's own heartbeat, and a ten-second timeout), so a phone that
   drops off the network without closing its connection is found in tens of seconds rather

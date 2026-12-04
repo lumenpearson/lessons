@@ -44,15 +44,14 @@ sealed class JoinFailure(message: String, cause: Throwable? = null) :
     data object UnknownCode : JoinFailure("No class or invite answers to this code")
 
     /**
-     * `409`: a real class code for a class that already holds as many phones
-     * as the class code will let in (#199).
+     * `409`: a real code whose class or personal account already holds its
+     * live-phone allowance (#199).
      *
      * Its own case for the reason [InviteOnly] is: the code is right, so
-     * «проверьте код» is the wrong advice, and the ways in that are left — a
-     * personal code from the bot, or an admin switching old phones off — are
-     * not on this screen.
+     * «проверьте код» is the wrong advice, and an admin switching an old phone
+     * off is not on this screen.
      */
-    data object ClassFull : JoinFailure("This class holds as many phones as its code admits")
+    data object ClassFull : JoinFailure("This class or account holds its phone allowance")
 
     /**
      * `429`: the throttle has stopped counting and started refusing.

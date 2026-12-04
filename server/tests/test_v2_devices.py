@@ -16,7 +16,12 @@ from app.contract.lessons.v2.device_pb import CreateDeviceRequest, CreateDeviceR
 from app.main import app
 from app.models import AuditEntry, DeviceToken, JoinAttempt, JoinMode, SchoolClass
 from app.schemas import JoinRequest
-from app.security import MAX_DEVICES_PER_CLASS, hash_token, join_limiter
+from app.security import (
+    MAX_DEVICES_PER_CLASS,
+    MAX_PERSONAL_DEVICES_PER_ACCOUNT,
+    hash_token,
+    join_limiter,
+)
 from app.services import device_invites
 
 WRONG = CreateDeviceRequest(code="NOSUCH99")
@@ -119,6 +124,37 @@ async def test_a_full_class_refuses_its_code_with_the_limit_and_does_not_count_i
     assert answer.metadata == {"limit": str(MAX_DEVICES_PER_CLASS)}
     assert answer.error == wording.JOIN_DEVICE_LIMIT_DETAIL
     assert await _attempts(session) == before
+
+
+async def test_a_personal_account_at_its_device_limit_is_refused_with_that_limit(
+    v2, session, school_class
+) -> None:
+    account = 2007
+    session.add_all(
+        DeviceToken(
+            token_hash=hash_token(f"personal-full-{n}"),
+            class_id=school_class.id,
+            telegram_id=account,
+        )
+        for n in range(MAX_PERSONAL_DEVICES_PER_ACCOUNT)
+    )
+    code = await device_invites.mint(
+        session, telegram_id=account, class_id=school_class.id
+    )
+    await session.commit()
+    before = await _attempts(session)
+
+    answer = await v2.both("DeviceService/CreateDevice", CreateDeviceRequest(code=code))
+
+    assert (answer.status, answer.code, answer.reason) == (
+        429,
+        "RESOURCE_EXHAUSTED",
+        "DEVICE_LIMIT_REACHED",
+    )
+    assert answer.metadata == {"limit": str(MAX_PERSONAL_DEVICES_PER_ACCOUNT)}
+    assert answer.error == wording.JOIN_PERSONAL_DEVICE_LIMIT_DETAIL
+    assert await _attempts(session) == before
+    assert await device_invites.find_live(session, code) is not None
 
 
 async def test_a_code_v1_would_reject_is_rejected_and_not_counted(v2, session) -> None:
