@@ -6,6 +6,15 @@ place without reopening or redoing anything.
 What every batch before the last two added is in [docs/history.md](docs/history.md),
 newest first.
 
+**4 December 2026 — Pull request delivery.**
+
+PR #791 merged into `dev` at `e26db51b` with operator documentation and the peer
+snapshot design. PR #795 bounds both transferred and decoded upstream response
+bodies. Tests cover compatibility with ordinary gzip and deflate responses. The
+server run for `ca4434c0` passed 3,916 tests with 17 expected skips. Its inventory
+step found 3,933 cases. This revision aligns the declared counts with that report.
+The exact-head checks and the promotion to `master` are pending.
+
 **30 November 2026 — Operator guide and peer snapshot design.**
 
 The [operator guide](docs/operator-152-fz.md) records the deployment decisions
@@ -2893,7 +2902,7 @@ The gates, both halves (`CLAUDE.md` requires running both if you touched both):
 
 ```bash
 cd server  && ruff check app tests scripts migrations   # clean
-cd server  && pytest -q -n auto                          # 3926 tests, ~15 min on the last Windows run
+cd server  && pytest -q -n auto                          # 3933 tests, ~15 min on the last Windows run
 cd server  && python -m mypy                             # clean, 242 modules
 cd android && ./gradlew test                             # 2246 tests across the six modules
 cd android && ./gradlew detekt                           # no findings beyond the module baselines

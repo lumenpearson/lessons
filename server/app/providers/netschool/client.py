@@ -66,6 +66,7 @@ from app.providers.diary.http import (
 )
 from app.providers.diary.registry import NETSCHOOL, route
 from app.providers.netschool.regions import Region
+from app.upstream_http import bounded_request
 
 log = logging.getLogger(__name__)
 
@@ -79,6 +80,9 @@ SESSION_COOKIES = ("NSSESSIONID", "ESRNSec")
 #: to the platform's ceiling. The keep-alive uses a shorter one of its own.
 _TIMEOUT = httpx.Timeout(connect=5.0, read=15.0, write=10.0, pool=5.0)
 _KEEPALIVE_TIMEOUT = httpx.Timeout(connect=3.0, read=5.0, write=5.0, pool=3.0)
+#: The Android client enforces the same ceiling at this trust boundary.
+_MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+_REQUEST_DEADLINE_SECONDS = 30.0
 
 #: Markers of a "we do not serve this address" page, whatever its status.
 _WAF_MARKERS = ("Доступ к сайту", "Request forbidden", "Access denied", "blocked")
@@ -286,14 +290,19 @@ class NetSchoolClient:
         client = await client_for(self.region)
         headers = self._auth_headers() if auth else {}
         try:
-            response = await client.request(
+            response = await bounded_request(
+                client,
                 method,
                 self._url(path),
                 params=params,
                 data=data,
                 headers=headers,
                 timeout=timeout or _TIMEOUT,
+                max_bytes=_MAX_RESPONSE_BYTES,
+                deadline=_REQUEST_DEADLINE_SECONDS,
             )
+        except TimeoutError as error:
+            raise UpstreamUnavailable from error
         except httpx.TransportError as error:
             text = str(error).lower()
             if "reset" in text or "refused" in text or "denied" in text:
@@ -635,14 +644,17 @@ class NetSchoolClient:
         headers = self._auth_headers()
         headers["content-type"] = "application/json"
         try:
-            response = await client.request(
+            response = await bounded_request(
+                client,
                 "POST",
                 self._url("/webapi/terms/search"),
                 content=json.dumps(body),
                 headers=headers,
                 timeout=_TIMEOUT,
+                max_bytes=_MAX_RESPONSE_BYTES,
+                deadline=_REQUEST_DEADLINE_SECONDS,
             )
-        except httpx.HTTPError as error:
+        except (httpx.HTTPError, TimeoutError) as error:
             # TransportError and a body that will not decode alike: see `_send`.
             raise UpstreamUnavailable from error
         if looks_refused(response):

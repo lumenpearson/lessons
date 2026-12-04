@@ -38,6 +38,7 @@ from app.providers.dadata.exceptions import (
     UnexpectedResponse,
     UpstreamUnavailable,
 )
+from app.upstream_http import bounded_request
 
 log = logging.getLogger(__name__)
 
@@ -77,6 +78,9 @@ ACTIVE_STATUS = ("ACTIVE", "LIQUIDATING")
 #: not answering and lets the name be typed.
 _TIMEOUT = httpx.Timeout(connect=5.0, read=10.0, write=10.0, pool=5.0)
 _LIMITS = httpx.Limits(max_connections=5, max_keepalive_connections=2)
+#: Room for the endpoint's twenty detailed rows, but not an unbounded register dump.
+_MAX_RESPONSE_BYTES = 512 * 1024
+_REQUEST_DEADLINE_SECONDS = 30.0
 
 _client: httpx.AsyncClient | None = None
 _client_lock = asyncio.Lock()
@@ -182,12 +186,16 @@ async def suggest_schools(
 async def _post(path: str, payload: dict[str, Any], token: str) -> list[dict[str, Any]]:
     client = await shared_client()
     try:
-        response = await client.post(
+        response = await bounded_request(
+            client,
+            "POST",
             path,
             json=payload,
             headers={"authorization": f"Token {token}", "content-type": "application/json"},
+            max_bytes=_MAX_RESPONSE_BYTES,
+            deadline=_REQUEST_DEADLINE_SECONDS,
         )
-    except httpx.TimeoutException as failure:
+    except (httpx.TimeoutException, TimeoutError) as failure:
         raise UpstreamUnavailable("Справочник школ не ответил вовремя") from failure
     except httpx.HTTPError as failure:
         log.warning("dadata %s failed: %s", path, failure)

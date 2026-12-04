@@ -20,7 +20,7 @@ Server, from `server/`:
 - **`ruff check app tests scripts migrations`**
 - **`python -m mypy`**
 - **`python -m scripts.check_openapi_v1 --pull-request`** compares the v1 schema with the pinned base in the GitHub pull request event (#638).
-- **`pytest -q -n auto`** — 3926 tests. Six host cases and eleven PostgreSQL lock cases have their own runtime requirements.
+- **`pytest -q -n auto`** — 3933 tests. Six host cases and eleven PostgreSQL lock cases have their own runtime requirements.
 - **`python scripts/check_test_counts.py server --junit work/pytest.xml`**
 - For a narrow run, use `pytest -q tests/test_schedule.py -k parity`. The bare entry point matches CI.
 - `python -m uvicorn app.main:app --reload` runs the local API. `python -m scripts.seed_demo` creates the demo class with code `DEMO24`.
@@ -101,6 +101,7 @@ Contract and console:
 - Spend a diary sign-in ticket per attempt, including an unreadable answer. A transport outage gives it back (`test_diary_web.py`).
 - Petersburg sessions stay in request-local Cookie headers. Keep the named httpx and HTTP 422 deprecations enforced by pytest (`test_a_call_carries_its_own_session_in_the_request`, #391).
 - NetSchool search prefers non-blank `address` and falls back to `addressString` on both runtimes (`diary_protocol.json`, #412).
+- Bound decoded third-party responses and their total lifetime in `app.upstream_http` (`test_upstream_http.py`).
 - Sentry sends only allowlisted fields from scrubbed events (`test_observability.py`).
 - Serve v2 from the generated contract and regenerate both outputs. Keep the REST/auth map, JSON examples and v1 mirror checked (`test_contract.py`, `test_contract_json.py`, `test_contract_mirror.py`).
 
