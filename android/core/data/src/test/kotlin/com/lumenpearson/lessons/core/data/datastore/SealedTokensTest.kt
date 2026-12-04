@@ -165,19 +165,50 @@ class SealedTokensTest {
     }
 
     @Test
-    fun `a Keystore that cannot seal costs the sealing, never the token or the start`() = runBlocking {
+    fun `a Keystore failure never writes a new bearer`() = runBlocking {
         val vault = TokenVault(BrokenCipher)
-        val before = mutablePreferencesOf(DiaryKeys.TOKEN to "diary-1", DiaryKeys.LOGIN to "parent")
-        val sealing = TokenSealing(vault)
+        val store = MemoryStore()
+        val preferences = LessonsPreferences(store, vault)
+
+        assertTrue(runCatching { preferences.addSession(session(7, "token-7")) }.isFailure)
+        assertTrue(
+            runCatching {
+                preferences.writeDiarySession(DiarySession(login = "ivanova", token = "diary-1", target = samara))
+            }.isFailure,
+        )
+
+        val onDisk = store.value.asMap().values.joinToString(" | ")
+        assertFalse("the class bearer reached the file: $onDisk", "token-7" in onDisk)
+        assertFalse("the diary bearer reached the file: $onDisk", "diary-1" in onDisk)
+        assertNull(store.value[MembershipKeys.SESSIONS])
+        assertNull(store.value[DiaryKeys.TOKEN])
+    }
+
+    @Test
+    fun `migration clears every bare bearer when the Keystore cannot seal`() = runBlocking {
+        val before = mutablePreferencesOf(
+            MembershipKeys.TOKEN to "old-token",
+            MembershipKeys.CLASS_ID to 5L,
+            MembershipKeys.SESSIONS to
+                """[{"classId":7,"className":"7А","token":"token-7","somethingNew":42}]""",
+            DiaryKeys.TOKEN to "diary-1",
+            DiaryKeys.LOGIN to "parent@example.com",
+        )
+        val sealing = TokenSealing(TokenVault(BrokenCipher))
 
         val after = sealing.migrate(before)
 
-        assertEquals("the value stays, readable", "diary-1", after[DiaryKeys.TOKEN])
-        assertTrue("and the next start asks again", sealing.shouldMigrate(after))
-
-        val preferences = LessonsPreferences(MemoryStore(), vault)
-        preferences.addSession(session(7, "token-7"))
-        assertEquals("a join still works", "token-7", preferences.credentials.current().classToken)
+        val onDisk = after.asMap().values.joinToString(" | ")
+        listOf("old-token", "token-7", "diary-1").forEach { bearer ->
+            assertFalse("$bearer survived migration: $onDisk", bearer in onDisk)
+        }
+        assertNull(after[MembershipKeys.TOKEN])
+        val storedMemberships = checkNotNull(after[MembershipKeys.SESSIONS])
+        assertFalse("failed sealing removes the list token", "\"token\"" in storedMemberships)
+        assertTrue("a newer build's field survives", "\"somethingNew\":42" in storedMemberships)
+        assertNull(after[DiaryKeys.TOKEN])
+        assertEquals(DiaryTarget.petersburg("parent@example.com"), after.toDiaryTarget())
+        assertFalse("no plaintext remains for another migration", sealing.shouldMigrate(after))
     }
 
     // -- a key that is gone ----------------------------------------------------
